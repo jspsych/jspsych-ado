@@ -63,10 +63,10 @@
   },
   "devDependencies": {
     "husky": "^9.1.7",
-    "lint-staged": "^17.5.1",
-    "prettier": "^3.9.8",
-    "puppeteer": "^25.11.0",
-    "typescript": "^7.0.2"
+    "lint-staged": "^17.7.1",
+    "prettier": "^3.10.3",
+    "puppeteer": "^26.3.0",
+    "typescript": "^7.1.2"
   },
   "prettier": {
     "printWidth": 100
