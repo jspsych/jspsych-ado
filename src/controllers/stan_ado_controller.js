@@ -10,6 +10,7 @@ import {
 } from "../ado/mi_engine.js";
 import { createSeededRng } from "../ado/ado_simulation.js";
 import { maxPossibleEig, makeStoppingEvaluator } from "../ado/stopping.js";
+import { isContinuous } from "../validation.js";
 
 // Prior draws used to pick the first design (before any data exist).
 const PRIOR_DRAWS = 2000;
@@ -64,6 +65,12 @@ function createStanAdoController({
   }
   if (!Number.isInteger(testlet_size) || testlet_size < 1) {
     throw new Error("createStanAdoController: testlet_size must be a positive integer");
+  }
+  if (testlet_size > 1 && design_strategy === "ado" && isContinuous(model.responseSpace)) {
+    throw new Error(
+      "createStanAdoController: testlet_size > 1 is not supported for continuous responses " +
+        'under design_strategy "ado"; use testlet_size: 1 or design_strategy: "random".',
+    );
   }
 
   const designs = enumerateDesigns(grid_design);

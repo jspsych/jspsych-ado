@@ -21,6 +21,9 @@
 
     const params = new URLSearchParams(window.location.search);
     const design_strategy = params.get("strategy") || "ado";
+    const testlet_size = Number(params.get("testlet") || 1);
+    const fail = params.get("fail"); // "response" | "feedback" | "model"
+    const n_trials = 2 * testlet_size;
     const run_id = `controller_api_${design_strategy}`;
 
     window.__controllerApiResult = { done: false, error: null };
@@ -41,14 +44,16 @@
             design_strategy: last.design_strategy ?? null,
             post_mean_k: last.post_mean_k ?? null,
             selection_time_ms: last.ado_selection_time_ms ?? null,
+            all_rows: rows,
           };
         },
       });
 
       const ado = jsPsychADO.createController(jsPsych, {
-        model: hyperbolic,
+        model: fail === "model" ? { ...hyperbolic, moduleUrl: "/missing/main.js" } : hyperbolic,
         design_grid,
-        n_trials: 2,
+        n_trials,
+        testlet_size,
         design_strategy,
         stan: { num_chains: 1, num_warmup: 100, num_samples: 200, seed: 11 },
       });
@@ -56,18 +61,31 @@
       const trial = {
         type: jsPsychHtmlButtonResponse,
         stimulus: () =>
-          `${ado.evaluateDesignVariable("r_ss")} now or ${ado.evaluateDesignVariable("r_ll")} later?`,
+          `${ado.evaluateDesignVariable("r_ss")} now or ${ado.evaluateDesignVariable("r_ll")} in ${ado.evaluateDesignVariable("t_ll")} days?`,
         choices: ["Sooner", "Later"],
         data: { run_id },
-        on_finish: (data) => ado.recordResponse(data.response),
+        on_finish: (data) => {
+          if (fail === "response") throw new Error("response handler exploded");
+          ado.recordResponse(data.response);
+        },
         simulation_options: {
           data: { response: 1 },
         },
       };
 
-      const timeline = ado.createTimeline(trial, { n_trials: 2 });
+      const feedback = {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: "Thanks",
+        choices: ["Next"],
+        on_finish: () => {
+          if (fail === "feedback") throw new Error("feedback handler exploded");
+        },
+      };
+      const step = testlet_size > 1 || fail ? [trial, feedback] : trial;
 
-      jsPsych.simulate(timeline, "data-only");
+      await jsPsych.simulate(ado.createTimeline(step, { response_trial_index: 0 }), "data-only");
+      window.__controllerApiResult.screen = document.body.innerText;
+      window.__controllerApiResult.ended = true;
     } catch (error) {
       window.__controllerApiResult = {
         done: false,

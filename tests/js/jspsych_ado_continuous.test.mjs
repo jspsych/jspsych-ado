@@ -151,7 +151,28 @@ test("controller API run: a non-finite continuous response is rejected", async (
   const root = ado.createTimeline(trial, { n_trials: 1, debug: false })[0];
   root.on_timeline_start();
   const t = root.timeline[0].timeline[0];
-  await assert.rejects(() => t.on_finish({ response: "very long" }), /finite numeric response/);
+  const row = { response: "very long" };
+  await t.on_finish(row);
+  assert.match(row.ado_error, /finite numeric response/);
+});
+
+test("continuous testlets: rejected at build time under ado, still supported under random", async () => {
+  const ado = createController(jsPsychStub, {
+    model: continuousModelPackage({ id: "cont_testlet" }),
+    design_grid: CONT_GRID,
+  });
+  const trial = { type: "x", stimulus: "s", on_finish: (d) => ado.recordResponse(d.response) };
+  const options = { n_trials: 4, testlet_size: 2, debug: false };
+  assert.throws(
+    () => ado.createTimeline(trial, options),
+    /testlet_size > 1 is not supported for continuous responses/,
+  );
+  const { rows } = await runFragment(
+    ado.createTimeline(trial, { ...options, design_strategy: "random" }),
+    () => ({ response: 1.5 }),
+  );
+  assert.equal(rows.length, 4);
+  assert.ok(rows.every((r) => r.ado_event === "update"));
 });
 
 // --- Simulator ---
