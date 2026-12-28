@@ -53,8 +53,8 @@ export function checkConfig(jsPsych, config) {
   );
   only("sampler.", given);
   need(
-    [chains, warmup, samples].every(isCount) && warmup >= 150,
-    "`sampler` takes whole numbers, and a warmup of at least 150: with less, Stan does not adapt to the model.",
+    [chains, warmup, samples].every(isCount) && warmup >= 150 && samples >= 4,
+    "`sampler` takes whole numbers: at least 4 samples, and a warmup of at least 150, because with less Stan does not adapt to the model.",
   );
 
   only("stop.", stop);

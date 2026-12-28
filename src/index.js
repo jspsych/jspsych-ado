@@ -1,6 +1,6 @@
 // Adaptive design optimization as a jsPsych adaptive procedure (jsPsych.adaptive, 8.4+).
 import { checkConfig } from "./config.js";
-import { responseGrid, scoreDesigns, summarize } from "./information.js";
+import { focus, responseGrid, scoreDesigns, summarize } from "./information.js";
 import { VERSION, failure, makePreloadPlugin } from "./preload.js";
 import { compile, withKnownParameters } from "./stan.js";
 
@@ -56,9 +56,12 @@ export function createADO(jsPsych, config) {
   /** Fit the trials so far, and ask the program about every response to every design. */
   async function refit(trials) {
     const rows = answeredRows(trials);
+    const grids = designs.map((_, d) =>
+      isList || !scores ? responses : focus(scores[d], settings.responses),
+    );
     const questions = [
       ...rows,
-      ...designs.flatMap((design) => responses.values.map((y) => [design, y])),
+      ...designs.flatMap((design, d) => grids[d].values.map((y) => [design, y])),
     ];
     const fits = await run(stanData(rows, rows.length), [stanData(questions, rows.length)], {
       ...(trials.length ? { ...sampler, seed } : FIRST_FIT),
@@ -78,7 +81,7 @@ export function createADO(jsPsych, config) {
       fits.map((fit) => fit.predicted[0]),
       rows.length,
       designs,
-      responses,
+      grids,
     );
     // Not later: the answers of a very consistent participant can look like a mistake in the model.
     if (!trials.length) await checkModel(fits[0], questions, scored, estimates);
@@ -334,6 +337,10 @@ export function createADO(jsPsych, config) {
           const how = { chains: 1, warmup: 0, samples: 1, seed };
           const [{ columns }] = await known({ ...data, ...parameters }, null, how);
           chances = values.map((_, k) => Math.exp(columns[`log_lik.${rows.length + k + 1}`][0]));
+          if (!(chances.reduce((a, b) => a + b) > 0))
+            throw new Error(
+              `with these values, none of the \`responses\` to ${JSON.stringify(next.design)} has a probability above 0.`,
+            );
         } catch (error) {
           throw new Error(
             `ado.simulate() needs a value within its limits for every parameter, and these limits may not use \`transformed data\`: ${error.message}`,

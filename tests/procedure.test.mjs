@@ -88,6 +88,29 @@ test("the information of a design that was picked at random is its own", async (
     assert.equal(information > 0.005, design.x === 4, `${design.x}: ${information}`);
 });
 
+test("the information of a number is right, however small the noise is", async () => {
+  const noise = 0.02; // the steps of RANGE are 0.18 wide
+  const model = program(number(`normal_lpdf(y[n] | a + b * x[n], ${noise})`));
+  const designs = { x: [-2, -1, 0, 1, 2] };
+  const ado = await start({ model, designs, responses: RANGE, stop: { trials: 14 } });
+  assert.match(warnings.splice(0).join(), /`steps` that are not much larger than the noise/);
+  // The eighth response is a surprise: the predictions jump to where the steps are not narrow.
+  while (!ado.done) await ado.update(ado.design.x / 2 + (ado.trial_count === 7 ? 3 : 0));
+
+  ado.history.forEach(({ design: { x }, information }, i, history) => {
+    const seen = history.slice(0, i).map((trial) => trial.design.x);
+    const sum = (f) => seen.reduce((total, x) => total + f(x), noise ** 2); // the prior is standard normal
+    const [n, squares, linear] = [sum(() => 1), sum((x) => x * x), sum((x) => x) - noise ** 2];
+    const exact =
+      Math.log(1 + (squares - 2 * linear * x + n * x * x) / (n * squares - linear ** 2)) / 2;
+    const limit = [0, 1, 2, 9].includes(i) ? 0.5 : 0.05; // the steps are still wide, or wide again
+    assert.ok(
+      Math.abs(information - exact) < limit,
+      `trial ${i + 1}: ${information}, not ${exact}`,
+    );
+  });
+});
+
 test("stopping at the first trial, from min_trials on, after which every sd is small enough", async () => {
   for (const [sd, min_trials] of [
     [{ a: 99, b: 0.2 }, 3],
@@ -253,6 +276,19 @@ test("mistakes in the use of simulate()", async () => {
   assert.throws(ado.simulate({ a: 0, b: 0 }), /once, when you write the trial, and not inside/);
   ado.simulate({ a: 0 });
   await assert.rejects(ado.ready(true), /ado\.simulate\(\) needs a value .* missing data for b/);
+  // Without a usable probability, the last of the responses would always be the answer.
+  for (const [a, sd] of [
+    [999, 1],
+    [0, 0],
+  ]) {
+    const numbers = { ...number("normal_lpdf(y[n] | a + b * x[n], sd)"), parameters: "real<lower=0> sd;", priors: `${PRIORS} sd ~ std_normal();` }; // prettier-ignore
+    const never = await start({ model: program(numbers), responses: RANGE });
+    never.simulate({ a, b: 0, sd });
+    await assert.rejects(
+      never.ready(true),
+      /none of the `responses` to {"x":\d+} has a probability/,
+    );
+  }
 });
 
 /** What preload() or the console tells the author about a model, or null. */
@@ -477,7 +513,7 @@ test("refused: mistakes in the options", async () => {
     [{ strategy: "Random" }, /"ado" or "random"; got "Random"/],
     [{ seed: Date.now() }, /`seed` must be a whole number/],
     [{ seed: "12" }, /`seed` must be a whole number/],
-    [{ sampler: { samples: 0 } }, /takes whole numbers/],
+    [{ sampler: { samples: 3 } }, /takes whole numbers: at least 4 samples/],
     [{ sampler: { warmup: 100 } }, /a warmup of at least 150/],
     [{ stop: undefined }, /stop: \{ trials: 40 \}/],
     [{ stop: { trials: 9, sd: 0.1, min_trials: 2 } }, /must name parameters/],

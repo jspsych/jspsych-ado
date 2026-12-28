@@ -10,21 +10,36 @@ export function responseGrid(responses) {
 }
 
 /**
+ * The part of the range where the last fit expects the responses to a design, with a margin: for a consistent
+ * participant, the steps must be small.
+ */
+export function focus({ grid: { values, width }, chances }, range) {
+  const least = Math.max(...chances) / 100;
+  const expected = values.filter((_, k) => chances[k] >= least);
+  const [first, last] = [expected[0], expected.at(-1)];
+  const margin = last - first + 2 * width;
+  // What is expected at an end of the grid may go on beyond it.
+  const min = first === values[0] ? range.min : Math.max(range.min, first - margin);
+  const max = last === values.at(-1) ? range.max : Math.min(range.max, last + margin);
+  return responseGrid({ min, max, steps: range.steps });
+}
+
+/**
  * What each design can teach: the entropy of the average prediction minus the average entropy of the predictions. All
  * other responses together count as one more, so a range that is too narrow does not hide what a design is worth.
  *
  * @param {{count: number, values: Float64Array}[]} chains - log_lik of `count` rows per draw, one draw after another.
  * @param {number} first - The row of the first design's first response.
  * @param {object[]} designs - Each has one row per response.
- * @param {{values: number[], width: number}} responses - From responseGrid().
- * @returns {{design: object, information: number, chances: Float64Array, outside: number, failed: number, total: number}[]}
+ * @param {{values: number[], width: number}[]} grids - For each design, as many responses, from responseGrid().
+ * @returns {{design: object, grid: object, information: number, chances: Float64Array, outside: number, failed: number, total: number}[]}
  *   `chances`: proportional to the average probability of each response. `outside`: the probability of all others.
  *   `failed`: the share of draws for which log_lik is not a number (they are left out). `total`: the mean sum of the
  *   probabilities.
  */
-export function scoreDesigns(chains, first, designs, responses) {
-  const K = responses.values.length;
-  const logWidth = Math.log(responses.width);
+export function scoreDesigns(chains, first, designs, grids) {
+  const K = grids[0].values.length;
+  const logWidths = grids.map(({ width }) => Math.log(width));
   const p = new Float64Array(K + 1); // the probability of each response, and of all others together
   const sums = designs.map(() => ({ used: 0, total: 0, own: 0, mean: new Float64Array(K + 1) }));
   let draws = 0;
@@ -35,7 +50,7 @@ export function scoreDesigns(chains, first, designs, responses) {
         let total = 0;
         let own = 0; // the sum of p * log(p)
         for (let k = 0; k < K; k++) {
-          const log = values[row + d * K + k] + logWidth;
+          const log = values[row + d * K + k] + logWidths[d];
           total += p[k] = Math.exp(log);
           if (p[k] > 0) own += p[k] * log;
         }
@@ -50,6 +65,7 @@ export function scoreDesigns(chains, first, designs, responses) {
   }
   return sums.map(({ used, total, own, mean }, d) => ({
     design: designs[d],
+    grid: grids[d],
     information:
       Math.max(
         0,

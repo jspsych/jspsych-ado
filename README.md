@@ -68,7 +68,7 @@ Save this as `study.html` and open it in a browser.
 `createADO()` returns an adaptive procedure, used like jsPsych's own [staircases](https://github.com/jspsych/jsPsych/blob/main/docs/reference/jspsych-adaptive.md). Three rules:
 
 1. **Put `ado.preload()` before the first adaptive trial.** It waits until the model is ready, and stops with a message if the program does not compile or contradicts itself. It cannot know whether the formula is the one you meant. Loading starts at `createADO()`, so instructions before `ado.preload()` hide the wait.
-2. **Return `ado.update()` from the `on_finish` of the trial that collects the response**, so that jsPsych waits for the next design. Otherwise the experiment ends at the first adaptive trial.
+2. **Return `ado.update()` from the `on_finish` of the trial that collects the response**, so that jsPsych waits for the next design. Without `return`, the experiment ends at the first adaptive trial; without `ado.update()`, the same design comes again and again.
 3. **Read `ado.design` inside a function**, as `stimulus` does above. After `update()` it is already the next design, so feedback about the last answer uses `ado.history.at(-1)`.
 
 ## `createADO(jsPsych, config)`

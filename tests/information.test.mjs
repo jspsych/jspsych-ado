@@ -1,7 +1,7 @@
 // Expected information gain against results known in closed form.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { responseGrid, scoreDesigns, summarize } from "../src/information.js";
+import { focus, responseGrid, scoreDesigns, summarize } from "../src/information.js";
 
 const near = (value, expected, tolerance = 1e-12) =>
   assert.ok(Math.abs(value - expected) < tolerance, `${value} is not ${expected}`);
@@ -13,7 +13,7 @@ const gain = (draws, grid = responseGrid(draws[0].map((_, k) => k))) =>
     [{ count: draws[0].length, values: Float64Array.from(draws.flat(), Math.log) }],
     0,
     [{}],
-    grid,
+    [grid],
   )[0];
 
 test("certain but different predictions carry ln K, identical predictions carry nothing", () => {
@@ -25,7 +25,7 @@ test("certain but different predictions carry ln K, identical predictions carry 
 
 test("two equally likely values, in two chains, after the rows of two answered trials", () => {
   const chain = (p) => ({ count: 4, values: Float64Array.from([0.5, 0.5, 1 - p, p], Math.log) });
-  const [{ information }] = scoreDesigns([chain(0.9), chain(0.2)], 2, [{}], responseGrid([0, 1]));
+  const [{ information }] = scoreDesigns([chain(0.9), chain(0.2)], 2, [{}], [responseGrid([0, 1])]);
   near(information, entropy(0.55, 0.45) - (entropy(0.9, 0.1) + entropy(0.2, 0.8)) / 2);
 });
 
@@ -47,6 +47,22 @@ test("a number: two normal densities that hardly overlap carry ln 2", () => {
 
   const sharp = grid.values.map((_, k) => (k === 200 ? 1e6 : 0));
   assert.ok(gain([sharp, ...Array(9).fill(density(0))], grid).total < 2);
+});
+
+test("a number: the steps go where the responses are expected", () => {
+  const range = { min: 0, max: 100, steps: 5 };
+  const next = (chances, grid) => {
+    const { values, width } = focus({ chances, grid: responseGrid(grid ?? range) }, range);
+    return [values[0] - width / 2, values.at(-1) + width / 2, values.length];
+  };
+  assert.deepEqual(next([0.001, 0.001, 1, 0.001, 0.001]), [10, 90, 5]);
+  assert.deepEqual(next([0, 1, 1, 0, 0]), [0, 100, 5]); // the margin ends with the range
+  assert.deepEqual(next([0, 0, 0, 0, 0]), [0, 100, 5]);
+  // What is expected at an end of narrow steps may go on beyond it.
+  const narrow = { min: 40, max: 50, steps: 5 };
+  assert.deepEqual(next([0, 0, 1, 1, 0], narrow), [39, 53, 5]);
+  assert.deepEqual(next([1, 0, 0, 0, 0], narrow), [0, 45, 5]);
+  assert.deepEqual(next([0, 0, 0, 0, 1], narrow), [45, 100, 5]);
 });
 
 test("draws for which the model fails are left out, and counted", () => {
