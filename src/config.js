@@ -108,7 +108,7 @@ export function checkConfig(jsPsych, config) {
 
   return {
     settings: { model, designs, responses, data, stop, sampler, strategy, seed, label },
-    designs: grid,
+    designs: [...new Map(grid.map((design) => [JSON.stringify(design), design])).values()], // each once
     variables,
   };
 }

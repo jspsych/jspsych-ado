@@ -107,7 +107,7 @@ Save this as `study.html` and open it in a browser.
 | `ado_rhat`                               | The largest R-hat. Single early trials above 1.05 are normal; if later ones are too, use a longer `sampler`. |
 | `ado_error`                              | What went wrong, if anything did.                                                                            |
 
-If a fit fails or takes more than 30 seconds, the trial teaches nothing and the participant goes on. A mistake in the experiment, such as a value that is not in `responses`, ends it with a message; jsPsych's `on_finish` still receives all data.
+If a fit fails or takes more than 30 seconds, the trial teaches nothing and the participant goes on. A mistake in the experiment, such as a value that is not in `responses`, ends it with a message; jsPsych's `on_finish` still receives all data. But an error in your own functions, such as `data.response.toLowerCase()` when nobody responded, stops jsPsych without a message and without its `on_finish`, as in any experiment.
 
 ### Built-in models
 
@@ -168,7 +168,7 @@ If nobody responds in time, jsPsych records `null`, and the expressions in the l
 
 A range only serves to compare designs; a response outside it is still used, with a warning in the console. If the console warns before the first trial that the model expects responses outside it, the range is too narrow, or one of its 100 `steps` is larger than the noise. With a time limit in the model, ignore this warning. For a measurement without a key press or click, set `data.rt` before `ado.update()`; while it is `null`, the number is ignored.
 
-A time limit removes the slowest reaction times and so biases the estimates. Set none, or tell the model about it: with `responses: { min: 0, max: 3000 }`, write `data.rt ??= 3000` before `ado.update(data.rt)`, and use `lognormal_lccdf(3000 | ...)` for the trials with `y[n] >= 3000`.
+A time limit removes the slowest reaction times and so biases the estimates. Set none, or tell the model about it: with `responses: { min: 0, max: 3000 }`, write `if (data.rt === null) data.rt = 3000` before `ado.update(data.rt)` (it is `undefined` if the block was ended during the trial), and use `lognormal_lccdf(3000 | ...)` for the trials with `y[n] >= 3000`.
 
 ## Recipes
 

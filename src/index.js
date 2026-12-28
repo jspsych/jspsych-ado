@@ -65,7 +65,8 @@ export function createADO(jsPsych, config) {
     ];
     const fits = await run(stanData(rows, rows.length), [stanData(questions, rows.length)], {
       ...(trials.length ? { ...sampler, seed } : FIRST_FIT),
-      signal: AbortSignal.timeout(trials.length ? 30000 : 300000), // the first fit includes the download of the engine
+      // The first fit includes the download of the engine. A timeout ends the workers, so the next one loads it again.
+      signal: AbortSignal.timeout(trials.length && !history.at(-1)?.error ? 30000 : 300000),
     });
     const [{ names, nParameters, predicted }] = fits;
     // Every parameter, and every other single number that the program computes.
@@ -253,7 +254,8 @@ export function createADO(jsPsych, config) {
     const last = lastRow();
     const row = last === before ? {} : last; // outside an experiment
     // The experiment or the block was ended during this trial.
-    if (row.rt === undefined && row.response === undefined && isEnding(jsPsych)) return;
+    if (row === last && row.rt === undefined && row.response === undefined && isEnding(jsPsych))
+      return;
     try {
       if (ado.done) throw new Error("ado.update() was called after the procedure was done.");
       if (row === finished) throw new Error(UPDATING); // its on_finish is over

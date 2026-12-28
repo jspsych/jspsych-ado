@@ -72,6 +72,7 @@ test("which designs are shown", async () => {
     `a pattern that a participant can learn: ${two}`,
   );
   assert.equal(repeats(await shown([0, 4, -4, 4.01])), 0);
+  assert.deepEqual(await shown([0, 4, 4, 4, -4]), two); // as after rounding: a copy is not another design
   // 3 teaches a little more than half of what 4 does, which is enough if there are few better ones.
   const three = await shown([0, 4, 3, 3.01]);
   assert.deepEqual([kinds(three), repeats(three)], [[3, 3.01, 4], 0]);

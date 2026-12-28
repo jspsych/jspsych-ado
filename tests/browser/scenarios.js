@@ -168,6 +168,10 @@ export async function ended_early() {
   };
   await jsPsych.run([ado.preload(), choice(ado, withdraw)]);
   same([screen(), ado.trial_count], ["Your code is ABC123", 0]);
+  const again = make(jsPsych); // repeats a saved run on the same page
+  await again.ready();
+  await again.update(1);
+  same(again.trial_count, 1);
 
   const answered = (data) => {
     delete data.rt; // some plugins record none
@@ -231,7 +235,11 @@ export async function failed_fits() {
   const jsPsych = initJsPsych();
   const ado = make(jsPsych, { model });
   const { timeout } = AbortSignal; // 1 ms instead of 30 s, but only for the fit after the first trial, the endless one
-  AbortSignal.timeout = (ms) => timeout.call(AbortSignal, ado.trial_count || ms > 30000 ? ms : 1);
+  const limits = [];
+  AbortSignal.timeout = (ms) => {
+    limits.push(ms / 1000);
+    return timeout.call(AbortSignal, ado.trial_count || ms > 30000 ? ms : 1);
+  };
   const answers = [1, 0, 1, 0, 0, 0];
   const on_finish = () => ado.update(answers[ado.trial_count]);
   await jsPsych.run([ado.preload(), until_done(ado, choice(ado, { on_finish }))]);
@@ -239,6 +247,7 @@ export async function failed_fits() {
     choices(jsPsych).map((row) => Boolean(row.ado_error)),
     [true, false, true, false, false, false],
   );
+  same(limits, [300, 30, 300, 30, 300, 30, 30]); // a timeout ends the workers, and the next ones load the engine again
   const sd = ado.history.map((trial) => trial.estimate.k.sd);
   same([sd[1] === sd[0], sd[2] === sd[1], sd[3] === sd[2]], [false, true, false]);
 }
