@@ -18,7 +18,7 @@ When filing an issue, please include:
 
 ### Suggesting Enhancements
 
-If you have an idea for a new feature, such as a new task, model, controller option, or demo:
+If you have an idea for a new feature, such as a new model, option, or demo:
 
 1. Open an issue to discuss it first.
 2. Provide a clear description of the use case and how it would benefit the package.
@@ -29,103 +29,50 @@ If you have an idea for a new feature, such as a new task, model, controller opt
 2. **Install dependencies**: Run `npm install`.
 3. **Implement changes**: Ensure your code follows the existing style.
 4. **Add tests**: If you add or change behavior, add or update the relevant tests.
-5. **Run tests**: Ensure the relevant checks pass, for example:
-
-   ```bash
-   npm test
-   ```
-
+5. **Run the checks**: `npm run check` runs everything that a pull request and a release must pass. It takes a minute or two, and loads jsPsych from a CDN.
 6. **Submit**: Open a PR with a concise title and a description of your changes.
 
-## Project Structure
+## Project structure
 
-`jspsych-ado` accepts contributions in a few different areas:
+- `src/index.js`: `createADO()`, the procedure an experiment uses, and `models`.
+- `src/config.js`: checks the options of `createADO()`.
+- `src/stan.js`: compiles and samples Stan programs with stanli.
+- `src/information.js`: the expected information of each design, from the `log_lik` that the Stan program reports.
+- `src/preload.js`: the trial that waits for the model.
+- `src/models/*.stan`: the models that ship with the package.
+- `core/stanli/`: a copy of [stanli](https://github.com/seantalts/stanli), the Stan compiler and sampler.
+- `demos/`: complete experiments. They are also tests: each one is run in a browser by `npm test`.
 
-- **Core package** changes affect the adaptive engine, controllers, timeline construction, or public API.
-- **Models** are reusable packages under `src/models/`.
-- **Demos** are example pages under `demos/` that show how to use or extend the package;
-  task code (design grids + jsPsych trials) lives with the demo that uses it.
+There is no build step. The files in `src/` are the files that are published, so that a page can load them directly.
 
-For model or demo contributions, start with the relevant README:
+### Adding a model
 
-- [models README](src/models/README.md)
-- [demos README](demos/README.md)
+1. Write `src/models/<name>.stan`. The README describes what the program receives and must report.
+2. Add its address to `models` in `src/index.js`, its name to `src/index.d.ts`, and a row to the README's table.
+3. Add the file's path, `src/models/<name>.stan`, to `tests/reference.json`, with numbers from another
+   implementation, such as CmdStan:
+   - `truth`: a value for each parameter.
+   - `trials`: 40 trials `{ design, response }` of a simulated participant with these values.
+   - `posterior`: for the first `0`, `10` and `40` trials, the 10%, 50% and 90% quantiles of each parameter, each as
+     `[value, Monte Carlo error]`.
+   - `predictions`: a few trials `{ design, response, probability }`: how likely the response is at `truth` (for a number,
+     its probability density).
 
-### Architecture at a glance
+### Updating stanli
 
-The library is organized around a single coupling point — the **controller contract**:
+`core/stanli` is a published release plus `jspsych-ado.patch`. The patch lets a page load the files from another address,
+and evaluates the program for other data at every posterior draw, as CmdStan's `generate_quantities` does.
+`index.mjs` is saved as `index.js`, because some servers send `.mjs` files with a type that browsers refuse.
+Never edit the copy by hand; `npm run check` compares it with the release.
 
-- `src/index.js` — the public **facade**: `createController(jsPsych, { model, design_grid, ... })`
-  returns the `ado` handle (`evaluateDesignVariable`, `recordResponse`, `createTimeline`, …);
-  `prepareModel` covers the compile-from-source prototyping path.
-- `src/controllers/` — an adaptive **controller** exposing a synchronous `start(context)` and an
-  async `update(trial_data)`. This `start`/`update` contract is the _only_ coupling between the
-  timeline and inference (`stan_ado_controller.js`: Stan compiled to WASM, run in a Web Worker);
-  unit tests drive it through a fake Worker (`tests/js/_timeline_harness.mjs`).
-- `src/ado/` — the model- and task-agnostic engine: mutual-information design selection
-  (`mi_engine.js`), the Stan Web Worker (`stan_worker.js`), the generic timeline
-  (`ado_timeline.js`, which composes the controller update into the response trial's awaited
-  `on_finish` — jsPsych ≥ 8), early stopping (`stopping.js`), and the simulated participant
-  (`ado_simulation.js`).
-- `src/models/<name>/` — pluggable **model** packages (parameters, prior, likelihood, Stan data +
-  compiled artifacts). Task code — design grids, presentation, response mapping — is ordinary
-  experiment code living with each demo.
-- `demos/` — runnable example pages (not part of the published library).
+```bash
+npm install --save-dev --save-exact @seantalts/stanli@<version>
+node scripts/stanli.mjs --write   # if the patch no longer applies, redo it by hand
+npm test                          # posteriors must still match tests/reference.json
+```
 
----
-
-## Coding Standards
-
-To keep the codebase maintainable, please keep the following in mind:
-
-- **Task/model boundaries**: Tasks define presentation, design grids, and response coding. Models define likelihoods, priors, Stan data, compiled Stan artifacts, and response probabilities.
-- **Browser-first examples**: Keep demos and examples runnable as static browser pages unless there is a clear reason to require a bundler.
-- **Public behavior**: When changing public API behavior, update the relevant tests, documentation, or examples.
-
-## Working with Stan and WASM (the carve-outs)
-
-Stan compiled to WebAssembly is the core inference engine, and it shapes a few
-deliberate departures from the typical jsPsych package conventions. If something here
-looks non-idiomatic, this is usually why:
-
-- **No build step, no `@jspsych/config`, no TypeScript.** The library is plain ES
-  modules served as-is. It ships committed `.wasm` and runs Stan in a Web Worker, and
-  `@jspsych/config`'s Rollup setup cannot emit a Web Worker or hash/emit a `.wasm`
-  asset. So instead of a `src/` → `dist/` build, the source under `src/` _is_ what
-  ships. Consumers who bundle (Vite/webpack) get correct asset emission via each
-  model's `new URL("./main.{js,wasm}", import.meta.url)` (see the `#57` notes).
-- **Compiling a model is offline + committed.** Stan is never compiled in the browser:
-  you compile a `.stan` once (stan-playground server, local Docker, or the web app) and
-  commit `main.js` + `main.wasm`. The full recipe lives in
-  [src/models/README.md](src/models/README.md). The `stanCode` + `prepareModel` /
-  `ado.preload()` path is for prototyping only — it sends the source to a compile server
-  at run time, which must allow the page's origin (CORS).
-- **Re-run `npm run patch:wasm` after (re)compiling a model.** The compile toolchain
-  emits glue that ignores `Module.locateFile`; the patch makes it honor the
-  bundler-hashed `wasmUrl`. CI fails if any committed `main.js` is left unpatched.
-- **Each model package documents provenance.** Add/update a `PROVENANCE.md` recording
-  how that model's `main.js`/`main.wasm` were produced (source, server/toolchain, date)
-  so the committed binaries are auditable.
-- **tinystan is vendored.** The sampler glue under `core/tinystan/` is vendored from
-  [WardBrian/tinystan](https://github.com/WardBrian/tinystan) (BSD-3-Clause); keep its
-  upstream license header intact when updating it.
-
-### Testing layers
-
-Changes should pass the relevant layer(s):
-
-- `npm test` — Node unit tests (engine, models, controllers, stopping, timeline, URL
-  parsing). The fast inner loop; no WASM.
-- `npm run test:wasm` — real-WASM parameter-recovery tests that load the web-only
-  WASM in Node and **bypass the Web Worker**.
-- `npm run test:browser` — Puppeteer end-to-end tests that exercise the real Web
-  Worker path on the demo pages.
-- `npm run test:bundler` — a Vite build of a small experiment; verifies `.wasm` asset
-  emission and `wasmUrl` routing.
-
-The browser tests assert data rows and the presence of the debug panels, not how the
-charts look; after touching the debug UI, open a demo with `?debug=1` (per-trial console
-summaries + live posterior/EIG charts + the end-of-run debrief overlay) and eyeball it.
+Change the version in `THIRD_PARTY_LICENSES.md`, and its list if the release has other components. Estimates for the same
+seed may change slightly, so name the new version in the changelog too.
 
 ## Code of Conduct
 

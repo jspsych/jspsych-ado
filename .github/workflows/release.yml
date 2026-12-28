@@ -1,11 +1,7 @@
 name: Release (publish to npm)
 
-# Cut a release by tagging a commit on main that is already green on CI (see
-# RELEASING.md). On a vX.Y.Z tag this re-runs the publish-critical gates (unit +
-# headless Worker/WASM + bundler) and, only if they pass, publishes to npm with
-# build provenance. Requires the NPM_TOKEN repository secret (an npm automation
-# token). The job never publishes if any gate fails or the tag/version disagree.
-
+# Runs when a vX.Y.Z tag is pushed (see RELEASING.md). Nothing is published unless every check passes and the tag
+# matches package.json.
 on:
   push:
     tags:
@@ -13,39 +9,22 @@ on:
 
 permissions:
   contents: read
-  id-token: write # required for `npm publish --provenance`
 
 jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
   publish:
-    name: Test gates + npm publish
+    needs: check
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing: no token, and provenance by default
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
-          registry-url: "https://registry.npmjs.org"
-          cache: "npm"
-      - name: Install (locked)
-        run: npm ci
+          node-version: "24" # its npm can do trusted publishing
       - name: Tag must match package.json version
-        run: |
-          PKG_VERSION="v$(node -p "require('./package.json').version")"
-          if [ "$PKG_VERSION" != "${GITHUB_REF_NAME}" ]; then
-            echo "::error::tag ${GITHUB_REF_NAME} does not match package.json ($PKG_VERSION)"
-            exit 1
-          fi
-      - name: Unit tests + real-WASM recovery tests
-        run: |
-          npm test
-          node tests/wasm/hyperbolic_recovery.mjs
-          node tests/wasm/weber_recovery.mjs
-          node tests/wasm/likelihood_parity.mjs
-      - name: Browser end-to-end (Worker/WASM)
-        run: npm run test:browser
-      - name: Bundler build (npm pack -> Vite build -> headless WASM)
-        run: npm run test:bundler
-      - name: Publish to npm (with provenance)
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm publish --ignore-scripts --tag ${{ contains(github.ref_name, '-') && 'next' || 'latest' }}

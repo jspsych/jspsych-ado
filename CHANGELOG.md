@@ -4,10 +4,107 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-While the package is pre-1.0, minor versions may include breaking changes to the
-model-package and controller APIs.
+While the package is pre-1.0, minor versions may include breaking changes.
 
-## [Unreleased]
+## [0.4.0] - unreleased
+
+Version 0.4 is a new interface and a new engine. There is no compatibility layer: an experiment written for 0.3 keeps
+working with `jspsych-ado@0.3`, and moving it to 0.4 means changing the lines below. Data already collected are not
+affected.
+
+- A model is now one Stan program that reports `log_lik`, the program you would use to analyze the finished experiment.
+  It is compiled in the participant's browser by [stanli](https://github.com/seantalts/stanli). The JavaScript copy of
+  the likelihood and prior, the compiled files and the compile server are gone.
+- `createADO()` returns an adaptive procedure with the members jsPsych's own staircases have (`level`, `done`,
+  `update()`, ...), so the experiment is an ordinary jsPsych timeline with a `loop_function`. It needs jsPsych 8.4 or
+  later.
+- A participant's first visit loads 3 MB, or 5.6 MB in Safari (0.4 MB before), and needs Chrome 103, Firefox 100 or Safari 16.4, or later.
+
+```diff
+ import { initJsPsych } from "jspsych";
+ import htmlButtonResponse from "@jspsych/plugin-html-button-response";
+-import { jsPsychADO } from "jspsych-ado";
+-import hyperbolic from "jspsych-ado/models/hyperbolic/model.js";
++import { createADO, models } from "jspsych-ado";
+
+ const jsPsych = initJsPsych();
+
+-const ado = jsPsychADO.createController(jsPsych, {
+-  model: hyperbolic,
+-  design_grid: { t_ss: [0], t_ll: [5, 30, 90], r_ss: [20, 40, 60], r_ll: [80] },
+-  n_trials: 42,
++const ado = createADO(jsPsych, {
++  model: models.hyperbolic,
++  designs: { t_ss: 0, t_ll: [5, 30, 90], r_ss: [20, 40, 60], r_ll: 80 },
++  stop: { trials: 42 },
+ });
+
+ const trial = {
+   type: htmlButtonResponse,
+-  stimulus: () => `$${ado.evaluateDesignVariable("r_ss")} now, or $80 later?`,
++  stimulus: () => `$${ado.design.r_ss} now, or $80 later?`,
+   choices: ["Sooner", "Later"],
+-  on_finish: (data) => ado.recordResponse(data.response),
++  on_finish: (data) => ado.update(data.response),
+ };
+
+-jsPsych.run([...ado.createTimeline(trial)]);
++jsPsych.run([ado.preload(), { timeline: [trial], loop_function: () => !ado.done }]);
+```
+
+### In the experiment
+
+| 0.3                                                                                             | 0.4                                                                                                                                                                                                                                                            |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jsPsychADO.createController(jsPsych, ...)`                                                     | `createADO(jsPsych, ...)`                                                                                                                                                                                                                                      |
+| `import hyperbolic from "jspsych-ado/models/hyperbolic/model.js"`                               | `models.hyperbolic`; the others are `weber_dots` and `magnitude_estimation`, which now needs `responses: { min: -5, max: 14 }`. `line_length_discrimination_3ifc` moved to its demo                                                                            |
+| `design_grid`                                                                                   | `designs`; a list of designs is also accepted                                                                                                                                                                                                                  |
+| `n_trials: 42`, also the default                                                                | `stop: { trials: 42 }`, required                                                                                                                                                                                                                               |
+| `stan: { num_chains, num_warmup, num_samples, seed }`                                           | `sampler: { chains, warmup, samples }`, with a warmup of at least 150, and `seed`. The seed used to be 123 for everybody; it is now drawn at random and saved by `ado.toJSON()`                                                                                |
+| `stopping: { eig_fraction, consecutive, min_trials, max_trials }`                               | `stop: { trials, sd: { log_k: 0.1, tau: 0.1 }, min_trials }`: stop when the estimates are precise. The information rule is gone, because it stopped everybody after about the same number of trials                                                            |
+| `...ado.createTimeline(trial)`                                                                  | `{ timeline: [trial], loop_function: () => !ado.done }`. For a correct progress bar with a fixed number of trials, `repetitions: 42` instead of `loop_function`                                                                                                |
+| `ado.createTimeline()` for practice and again for the main task                                 | One `createADO()` for each part, each with its own `preload()`                                                                                                                                                                                                 |
+| `ado.preload({ message, error_message, max_load_time })`, optional                              | `ado.preload({ message })`, required before the first adaptive trial                                                                                                                                                                                           |
+| `ado.evaluateDesignVariable("r_ss")`, `ado.designVariable("r_ss")`, `ado.getDesign()`           | `ado.design.r_ss`, `() => ado.design.r_ss`, `ado.design`                                                                                                                                                                                                       |
+| `ado.recordResponse(y)`                                                                         | `return ado.update(y)`, with the value that `y` has in Stan, in the trial that collects the response (there is no `response_trial_index`)                                                                                                                      |
+| Nobody responds: the experiment ends                                                            | `ado.update(null)`: the trial counts but teaches nothing                                                                                                                                                                                                       |
+| A fit fails: the experiment ends                                                                | The participant goes on, the trial teaches nothing, and `ado_error` is saved in its row                                                                                                                                                                        |
+| `ado.getState().post_mean.k`                                                                    | `ado.estimate().k.mean`                                                                                                                                                                                                                                        |
+| Feedback: `ado.getDesign()` is still the design just shown                                      | Feedback: `ado.history.at(-1).design`. After `update()`, `ado.design` is the next one                                                                                                                                                                          |
+| `design_strategy: "random"`, `design_seed`                                                      | `strategy: "random"`, `seed`                                                                                                                                                                                                                                   |
+| The most informative design comes next, even if it was the one just shown                       | A random one of the most informative designs, and not the one just shown if two others qualify                                                                                                                                                                 |
+| `simulate: { participant, rt_ms, respond, seed }`                                               | On the trial: `simulation_options: ado.simulate(participant, respond)`, where `respond(y)` returns what the trial records, with an `rt` if it should not be 500 ms. To repeat a simulated run, call `jsPsych.randomization.setSeed(seed)` before `createADO()` |
+| `createTimeline((ctx) => trials)`                                                               | Parameters that are functions, as in any jsPsych timeline                                                                                                                                                                                                      |
+| `testlet_size`                                                                                  | Gone. The model is refitted after every response                                                                                                                                                                                                               |
+| `debug`, `?debug=1`, `describeDesign`, `response_labels`, `session_id`                          | Gone. `ado.history` holds the run; `demos/shared/posterior_charts.js` draws it                                                                                                                                                                                 |
+| `validateModel`, `arange`, `linspace`, `makeStanDataBuilder`, `parseStanPriors`, `prepareModel` | Gone                                                                                                                                                                                                                                                           |
+
+### In the model
+
+| 0.3                                                                                                                       | 0.4                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `model.js` with `params`, `prior`, `designKeys`, `responseSpace`, `responseProb`, `stanData`, `moduleUrl`, `wasmUrl`, ... | The Stan program, and nothing else                                                                                                           |
+| `stanCode: "...", compile: { server }`                                                                                    | `model: "..."`                                                                                                                               |
+| Stan data: your own names                                                                                                 | `N`, `y`, and one array of length `N` per design variable, by name                                                                           |
+| `int<lower=1> N`                                                                                                          | `int<lower=0> N`: the first design is chosen before there are any trials                                                                     |
+| `responseProb(design, params)` and its variants                                                                           | `log_lik[n]` in the program                                                                                                                  |
+| `responseSpace`                                                                                                           | `responses: [0, 1, 2]` or `responses: { min, max }` in `createADO()`. Options still count from 0; Stan adds 1 where it needs to count from 1 |
+
+### In the data
+
+| 0.3                                                                                                                                                                                                 | 0.4                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `ado_design: { r_ss, t_ll }`                                                                                                                                                                        | One column per design variable: `r_ss`, `t_ll`                                               |
+| `trial_number`                                                                                                                                                                                      | `ado_trial`                                                                                  |
+| `ado_mutual_info`                                                                                                                                                                                   | `ado_information` (the same quantity, in nats)                                               |
+| `post_mean_k`, `post_sd_k`, `ado_error`                                                                                                                                                             | Unchanged                                                                                    |
+| `choice`                                                                                                                                                                                            | `ado_response`                                                                               |
+|                                                                                                                                                                                                     | New: `ado_rhat`, `ado_label`                                                                 |
+| `choice_label`, `design_strategy`, `ado_session_id`, `ado_next_design(s)`, `ado_max_mutual_info`, `ado_api_latency_ms`, `ado_realized_information_gain(s)`, `ado_stop_reason`, `testlet_index`, ... | Gone. Save the whole run once with `{ type: jsPsychCallFunction, func: () => ado.toJSON() }` |
+
+## [0.3.1] - not published
+
+These fixes were never released: `jspsych-ado@0.3` installs 0.3.0, which does not have them.
 
 ### Fixed
 
@@ -262,7 +359,7 @@ server and no Python).
   fallback for static pages.
 - Per-task CSS, committed compiled models, and the vendored tinystan sampler.
 
-[Unreleased]: https://github.com/jspsych/jspsych-ado/compare/v0.3.0...HEAD
+[0.3.1]: https://github.com/jspsych/jspsych-ado/compare/v0.3.0...b07ffe4
 [0.3.0]: https://github.com/jspsych/jspsych-ado/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/jspsych/jspsych-ado/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/jspsych/jspsych-ado/compare/v0.1.0...v0.1.1

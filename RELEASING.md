@@ -1,40 +1,25 @@
 # Releasing
 
-Releases are published to npm automatically by
-[`.github/workflows/release.yml`](.github/workflows/release.yml) when a `vX.Y.Z`
-tag is pushed. The workflow re-runs the publish-critical gates (unit + headless
-Worker/WASM + bundler build) and only publishes if they pass and the tag matches
-`package.json`. Cut releases from `main`, which CI keeps green.
+Pushing a `vX.Y.Z` tag publishes the package to npm
+([`.github/workflows/release.yml`](.github/workflows/release.yml)), if all checks pass and the tag
+matches `package.json`. A version with a dash, such as `v0.4.0-rc.0`, is published under the npm tag
+`next`, so `npm install jspsych-ado` keeps installing the last full release.
 
 ## One-time setup
 
-- An `NPM_TOKEN` repository secret must exist (an npm **Automation** access token):
-  _Settings → Secrets and variables → Actions → New repository secret_.
+On npmjs.com, open the package's settings and add a trusted publisher: GitHub Actions, organization
+`jspsych`, repository `jspsych-ado`, workflow `release.yml`, allowed to run `npm publish`. No token is
+needed. Do this at most two days before the first release, because an unused configuration
+[expires](https://docs.npmjs.com/trusted-publishers).
 
 ## Cut a release
 
-1. Make sure `main` is green. Move the `## [Unreleased]` entries in
-   [`CHANGELOG.md`](CHANGELOG.md) under a new `## [X.Y.Z]` heading with today's date,
-   and update the compare-link footnotes. Commit that.
-2. Bump the version and create the tag (this commits `package.json` + tags it):
+1. `npm version X.Y.Z --no-git-tag-version` changes `package.json`; skip it if the version is already there.
+   Write the same version in the README's addresses, `src/preload.js` and
+   `demos/delay_discounting_tutorial/index.html`: a test fails until they agree.
+2. In [`CHANGELOG.md`](CHANGELOG.md), put the version and today's date in the heading, and add its link at the
+   end of the file.
+3. Run `npm run check`, commit, and `git tag vX.Y.Z`.
+4. `git push origin main vX.Y.Z`, then watch **Actions**. If a check fails, nothing is published.
 
-   ```bash
-   npm version <patch|minor|major>
-   ```
-
-3. Push the commit and tag:
-
-   ```bash
-   git push origin main --follow-tags
-   ```
-
-4. Watch **Actions → Release (publish to npm)**. It runs the gates and publishes
-   with provenance. If a gate fails, nothing is published — fix and re-tag.
-5. (Optional) Create a GitHub Release from the tag using the CHANGELOG section:
-
-   ```bash
-   gh release create vX.Y.Z --title vX.Y.Z --notes "<paste the CHANGELOG section>"
-   ```
-
-> Pre-1.0: minor versions may include breaking changes to the model-package and controller
-> extension APIs. Bump **minor** for those, **patch** for fixes.
+Before 1.0, a new minor version may contain breaking changes; a new patch version does not.
