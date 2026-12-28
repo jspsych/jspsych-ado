@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>Magnitude estimation (Stevens' power law)</title>
+<script src="https://unpkg.com/jspsych@8.5.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-html-slider-response@2.1.0"></script>
+<link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
+
+<script type="module">
+  import { createADO, models } from "../../src/index.js";
+
+  const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
+
+  // A number as the response: the model says that log(estimate) is normal around loga + b * log(s).
+  const ado = createADO(jsPsych, {
+    model: models.magnitude_estimation,
+    designs: { s: Array.from({ length: 21 }, (_, i) => Math.round(10 ** (1 + i / 10))) }, // areas from 10 to 1000
+    responses: { min: -5, max: 14 }, // of log(estimate): wide enough for everything the priors expect
+    stop: { trials: 20 },
+  });
+
+  const instructions = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `<p>Welcome to the size estimation task.</p>
+      <p>In each trial you will see a disk. Estimate on the slider how large it feels to you.</p>
+      <p>There are no right or wrong answers.</p>`,
+    choices: ["Start"],
+  };
+
+  const estimation = {
+    timeline: [
+      {
+        type: jsPsychHtmlSliderResponse,
+        stimulus: () => {
+          const diameter = 7.5 * Math.sqrt(ado.design.s); // 24 to 237 px
+          return `<div style="width: ${diameter}px; height: ${diameter}px; margin: ${130 - diameter / 2}px auto;
+            border-radius: 50%; background: #3b6ea5"></div>`;
+        },
+        min: 1,
+        max: 200,
+        slider_start: 100,
+        slider_width: 300,
+        prompt:
+          "<p>How large is this disk? Set the slider between smallest (left) and largest (right).</p>",
+        require_movement: true,
+        simulation_options: ado.simulate({ loga: 0, b: 0.7, sigma: 0.2 }, (y) => ({
+          response: Math.round(Math.exp(y)),
+        })),
+        on_finish: (data) => ado.update(Math.log(data.response)),
+      },
+    ],
+    loop_function: () => !ado.done,
+  };
+
+  const experiment = [instructions, ado.preload(), estimation];
+
+  // ?simulate=data-only or ?simulate=visual runs a simulated participant.
+  const mode = new URLSearchParams(location.search).get("simulate");
+  if (mode) jsPsych.simulate(experiment, mode);
+  else jsPsych.run(experiment);
+</script>

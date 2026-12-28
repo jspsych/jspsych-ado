@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>Halberda dot comparison</title>
+<script src="https://unpkg.com/jspsych@8.5.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response@2.1.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-canvas-keyboard-response@2.1.0"></script>
+<link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
+<style>
+  canvas {
+    max-width: 100%;
+    max-height: 96vh;
+  }
+</style>
+
+<script type="module">
+  import { createADO, models } from "../../src/index.js";
+  import { drawDots } from "./task.js";
+
+  const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
+
+  const counts = Array.from({ length: 12 }, (_, i) => 5 + i); // 5 to 16
+  const ado = createADO(jsPsych, {
+    model: models.weber_dots,
+    designs: {
+      n_blue: counts,
+      n_yellow: counts, // equal numbers teach nothing and never come up
+      control_mode: ["size_control", "area_control"],
+    },
+    stop: { trials: 40 },
+  });
+
+  const instructions = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: `<p>Welcome to the dot comparison task.</p>
+      <p>In each trial you will briefly see blue and yellow dots. Which color has more dots?</p>
+      <p>Press <kbd>B</kbd> for blue or <kbd>Y</kbd> for yellow.<br />
+      The display is very fast, so do not try to count.</p>
+      <p>The difficulty adapts to you. Press any key to start.</p>`,
+  };
+
+  const comparison = {
+    timeline: [
+      {
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: '<div style="font-size: 60px">+</div>',
+        choices: "NO_KEYS",
+        trial_duration: 250,
+      },
+      {
+        type: jsPsychCanvasKeyboardResponse,
+        canvas_size: [600, 800],
+        stimulus: (canvas) => drawDots(canvas, ado.design),
+        choices: "NO_KEYS",
+        trial_duration: 200,
+      },
+      {
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: `<p>Which color had more dots?</p>
+          <p>Press <kbd>B</kbd> for blue or <kbd>Y</kbd> for yellow.</p>`,
+        choices: ["b", "y"],
+        on_finish: (data) => {
+          // The model takes correct or incorrect, not the key. compareKeys() also accepts capital letters.
+          const right_key = ado.design.n_blue > ado.design.n_yellow ? "b" : "y";
+          data.correct = jsPsych.pluginAPI.compareKeys(data.response, right_key);
+          return ado.update(data.correct);
+        },
+      },
+    ],
+    loop_function: () => !ado.done,
+  };
+
+  jsPsych.run([instructions, ado.preload(), comparison]);
+</script>

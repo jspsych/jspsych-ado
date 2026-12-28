@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>Bring your own task: money choice</title>
+<script src="https://unpkg.com/jspsych@8.5.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+<link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
+<style>
+  .option {
+    width: min(240px, 45vw);
+    margin: 6px;
+    padding: 18px 8px;
+    background: #f9fafb;
+    border: 2px solid #d1d5db;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 1.4rem;
+    cursor: pointer;
+  }
+  .option:hover {
+    background: #fff;
+    border-color: #4f46e5;
+  }
+  .option span {
+    color: #6b7280;
+  }
+</style>
+
+<script type="module">
+  import { createADO, models } from "../../src/index.js";
+
+  const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
+
+  const ado = createADO(jsPsych, {
+    model: models.hyperbolic,
+    designs: {
+      t_ss: 0,
+      t_ll: [2, 3, 4, 6, 8, 12, 26, 52, 104, 156, 260], // weeks
+      r_ss: Array.from({ length: 49 }, (_, i) => i + 1), // 1 to 49
+      r_ll: 50, // the priors of this model expect amounts of this size
+    },
+    stop: { trials: 42 },
+  });
+
+  const instructions = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `<p>In each trial, choose what you really prefer: less money today, or more money later.</p>
+      <p>This demo pairs a task written from scratch with the packaged hyperbolic model.</p>`,
+    choices: ["Start"],
+  };
+
+  const choice = {
+    timeline: [
+      {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: "<p>Which would you rather have?</p>",
+        choices: () => [
+          `$${ado.design.r_ss} <span>today</span>`,
+          `$${ado.design.r_ll} <span>in ${ado.design.t_ll} weeks</span>`,
+        ],
+        button_html: (label) => `<button class="option">${label}</button>`,
+        prompt: "<p>Press <kbd>A</kbd> for the first or <kbd>B</kbd> for the second, or click.</p>",
+        on_finish: (data) => ado.update(data.response),
+      },
+    ],
+    loop_function: () => !ado.done,
+  };
+
+  // Keyboard shortcuts: A clicks the first option, B the second.
+  document.addEventListener("keydown", ({ key, repeat }) => {
+    const option = document.querySelectorAll(".option")[["a", "b"].indexOf(key.toLowerCase())];
+    if (!repeat) option?.click();
+  });
+
+  jsPsych.run([instructions, ado.preload(), choice]);
+</script>

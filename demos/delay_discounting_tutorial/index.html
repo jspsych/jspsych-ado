@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>Delay discounting tutorial</title>
+<script src="https://unpkg.com/jspsych@8.5.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+<link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
+
+<script type="module">
+  // In your own page, import from https://unpkg.com/jspsych-ado@0.4.0/src/index.js
+  import { createADO, models } from "../../src/index.js";
+
+  const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
+
+  const ado = createADO(jsPsych, {
+    model: models.hyperbolic,
+    designs: {
+      t_ss: 0,
+      t_ll: [2, 4, 8, 12, 26, 52, 104], // weeks
+      r_ss: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75],
+      r_ll: 80, // the priors of this model expect amounts of this size
+    },
+    stop: { trials: 6 },
+  });
+
+  const instructions = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `<p>This tutorial shows the smallest adaptive experiment.</p>
+      <p>Each trial is an ordinary jsPsych button trial. <code>ado.design</code> is the design to show,
+      and <code>ado.update()</code> records the response.</p>`,
+    choices: ["Start"],
+  };
+
+  const choice = {
+    timeline: [
+      {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: () =>
+          `$${ado.design.r_ss} now, or $${ado.design.r_ll} in ${ado.design.t_ll} weeks?`,
+        choices: ["Sooner", "Later"],
+        on_finish: (data) => ado.update(data.response),
+      },
+    ],
+    loop_function: () => !ado.done,
+  };
+
+  jsPsych.run([instructions, ado.preload(), choice]);
+</script>

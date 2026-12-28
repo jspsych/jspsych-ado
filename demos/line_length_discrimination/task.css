@@ -1,0 +1,22 @@
+.line {
+  display: flex;
+  align-items: center;
+  width: min(480px, 92vw);
+  height: 84px;
+  margin: 6px 0;
+  padding: 0 16px;
+  background: #fff;
+  border: 2px solid #d1d5db;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+.line:hover {
+  border-color: #4f46e5;
+}
+.line span {
+  height: 12px;
+  margin: auto;
+  background: #111827;
+}

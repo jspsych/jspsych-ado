@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>Size discrimination</title>
+<script src="https://unpkg.com/jspsych@8.5.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response@2.1.0"></script>
+<link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
+<style>
+  .circle {
+    display: inline-block;
+    vertical-align: middle;
+    margin: 0 5vw;
+    border-radius: 50%;
+  }
+</style>
+
+<script type="module">
+  import { createADO } from "../../src/index.js";
+
+  const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
+
+  const diameters = Array.from({ length: 21 }, (_, i) => 80 + 2 * i); // 80 to 120 px
+  const ado = createADO(jsPsych, {
+    model: "model.stan",
+    designs: { blue: diameters, orange: diameters }, // equal sizes teach nothing and never come up
+    stop: { trials: 24 },
+  });
+
+  const circle = (diameter, color) =>
+    `<div class="circle" style="width: ${diameter}px; height: ${diameter}px; background: ${color}"></div>`;
+
+  const instructions = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: `<p>In each trial you will see a blue circle and an orange circle.</p>
+      ${circle(80, "#1d6fd4")}${circle(110, "#e08b00")}
+      <p>Press <kbd>F</kbd> if the <b>blue</b> circle is bigger.<br />
+      Press <kbd>J</kbd> if the <b>orange</b> circle is bigger.</p>
+      <p>The difficulty adapts to you. Press any key to start.</p>`,
+  };
+
+  const comparison = {
+    timeline: [
+      {
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: '<div style="font-size: 60px">+</div>',
+        choices: "NO_KEYS",
+        trial_duration: 400,
+      },
+      {
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: () => circle(ado.design.blue, "#1d6fd4") + circle(ado.design.orange, "#e08b00"),
+        choices: ["f", "j"],
+        on_finish: (data) => {
+          // The model takes correct or incorrect, not the key. compareKeys() also accepts capital letters.
+          const right_key = ado.design.blue > ado.design.orange ? "f" : "j";
+          data.correct = jsPsych.pluginAPI.compareKeys(data.response, right_key);
+          return ado.update(data.correct);
+        },
+      },
+    ],
+    loop_function: () => !ado.done,
+  };
+
+  const results = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: () => {
+      const { w } = ado.estimate();
+      return `<h2>Finished</h2>
+        <p>Your estimated Weber fraction: <b>${w.mean.toFixed(3)}</b> (&plusmn; ${w.sd.toFixed(3)}).</p>
+        <p>Smaller means that you can tell apart circles that are closer in size.</p>
+        <p>Press any key to see the data.</p>`;
+    },
+  };
+
+  jsPsych.run([instructions, ado.preload(), comparison, results]);
+</script>

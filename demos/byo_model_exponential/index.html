@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>Bring your own model: exponential discounting</title>
+<script src="https://unpkg.com/jspsych@8.5.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+<link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
+
+<script type="module">
+  import { createADO } from "../../src/index.js";
+
+  // The whole model. It is compiled in the browser while the instructions are on screen.
+  const exponential = `
+    data {
+      int<lower=0> N;                      // number of trials
+      vector[N] t_ll;                      // delay to the later reward
+      vector[N] r_ss;                      // amount now
+      vector[N] r_ll;                      // amount later
+      array[N] int<lower=0, upper=1> y;    // 1 = chose the later reward
+    }
+    parameters {
+      real<lower=0> k;                     // discount rate
+      real<lower=0> tau;                   // choice consistency, per dollar
+    }
+    transformed parameters {
+      vector[N] log_lik;                   // log probability of each response
+      for (n in 1:N)
+        log_lik[n] = bernoulli_logit_lpmf(y[n] | tau * (r_ll[n] * exp(-k * t_ll[n]) - r_ss[n]));
+    }
+    model {
+      k ~ lognormal(-4, 2);
+      tau ~ lognormal(0, 1);
+      target += sum(log_lik);
+    }`;
+
+  const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
+
+  const ado = createADO(jsPsych, {
+    model: exponential,
+    designs: {
+      t_ll: [2, 3, 4, 6, 8, 12, 26, 52, 104, 260], // weeks
+      r_ss: Array.from({ length: 79 }, (_, i) => i + 1), // 1 to 79
+      r_ll: 80,
+    },
+    stop: { trials: 42 },
+  });
+
+  const instructions = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `<p>In each trial, choose between a smaller reward now and a larger reward later.</p>
+      <p>This demo fits an exponential discounting model that is written in this page.</p>`,
+    choices: ["Start"],
+  };
+
+  const choice = {
+    timeline: [
+      {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: "<p>Which would you prefer?</p>",
+        choices: () => [
+          `$${ado.design.r_ss} now`,
+          `$${ado.design.r_ll} in ${ado.design.t_ll} weeks`,
+        ],
+        on_finish: (data) => ado.update(data.response),
+      },
+    ],
+    loop_function: () => !ado.done,
+  };
+
+  jsPsych.run([instructions, ado.preload(), choice]);
+</script>

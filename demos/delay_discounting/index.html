@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>Delay discounting</title>
+<script src="https://unpkg.com/jspsych@8.5.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+<link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
+<link href="task.css" rel="stylesheet" />
+
+<script type="module">
+  import { createADO, models } from "../../src/index.js";
+  import { posteriorCharts } from "../shared/posterior_charts.js";
+
+  const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
+
+  const ado = createADO(jsPsych, {
+    model: models.hyperbolic,
+    designs: {
+      t_ss: 0,
+      t_ll: [2, 3, 4, 6, 8, 12, 16, 20, 26, 52, 104, 156, 260, 520], // weeks
+      r_ss: Array.from({ length: 79 }, (_, i) => i + 1), // 1 to 79
+      r_ll: 80, // the priors of this model expect amounts of this size
+    },
+    stop: { trials: 42 },
+  });
+
+  const instructions = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `<p>Welcome to the delay discounting task.</p>
+      <p>In each trial, choose between a smaller reward now and a larger reward later.</p>
+      <p>Choose the one that you really prefer. The rewards adapt to your choices.</p>`,
+    choices: ["Start"],
+  };
+
+  const choice = {
+    timeline: [
+      {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: "<p>Which would you prefer?</p>",
+        choices: () => [
+          `<b>$${ado.design.r_ss}</b>available now`,
+          `<b>$${ado.design.r_ll}</b>available in ${ado.design.t_ll} weeks`,
+        ],
+        button_html: (label) => `<button class="card">${label}</button>`,
+        prompt: "<p>Press <kbd>S</kbd> for sooner or <kbd>L</kbd> for later, or click.</p>",
+        on_finish: (data) => ado.update(data.response),
+      },
+    ],
+    loop_function: () => !ado.done,
+  };
+
+  // Keyboard shortcuts: S clicks the first card, L the second.
+  document.addEventListener("keydown", ({ key, repeat }) => {
+    const card = document.querySelectorAll(".card")[["s", "l"].indexOf(key.toLowerCase())];
+    if (!repeat) card?.click();
+  });
+
+  const results = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: () =>
+      `<h2>Finished</h2><p>What the model learned, trial by trial:</p>${posteriorCharts(ado.history)}`,
+    choices: ["Show the data"],
+  };
+
+  jsPsych.run([instructions, ado.preload(), choice, results]);
+</script>
