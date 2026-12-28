@@ -9,6 +9,22 @@ model-package and controller APIs.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A failure during an adaptive trial now shows its message instead of a blank page.**
+  Errors in `on_finish` (including an invalid or missing `recordResponse`), a failed
+  posterior update, and a failed start were rethrown after aborting, so `jsPsych.run()`
+  rejected before jsPsych could render the message or call the experiment's `on_finish`,
+  where data is often saved. These failures no longer reject `jsPsych.run()`: the run ends,
+  `on_finish` receives the data, and the failing row carries `ado_event: "error"` and
+  `ado_error`. This now covers every trial in an adaptive step, such as a feedback screen.
+- `n_trials` must be a positive integer. Values such as `"10"`, `10.5`, or `0` silently
+  built an adaptive timeline with no trials; they now throw from `createTimeline`.
+- `testlet_size > 1` with a continuous model under `design_strategy: "ado"` throws from
+  `createTimeline` instead of aborting once the participant reaches the task.
+- The removed `controller` option throws when passed to `createTimeline`, as it already did
+  for `createController`.
+
 ## [0.3.0] - 2026-09-07
 
 ### Changed — controller-first authoring API (#135)

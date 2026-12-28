@@ -255,6 +255,40 @@ test("response_labels: explicit labels are strict; inference is best-effort with
   }
 });
 
+test("createTimeline: a bad n_trials throws instead of silently building zero trials", () => {
+  const trial = { type: "x", stimulus: "s", choices: ["a", "b"], on_finish: () => {} };
+  const make = (config = {}) =>
+    createController(makeJsPsych(), { model: makeModel(), design_grid: DESIGN_GRID, ...config });
+  for (const bad of ["10", 10.5, -1, 0, NaN]) {
+    assert.throws(
+      () => make().createTimeline(trial, { n_trials: bad, debug: false }),
+      /n_trials must be a positive integer/,
+      `per-timeline ${String(bad)}`,
+    );
+    assert.throws(
+      () => make({ n_trials: bad }).createTimeline(trial, { debug: false }),
+      /n_trials must be a positive integer/,
+      `controller-level ${String(bad)}`,
+    );
+  }
+  // The message shows a string as a string, since "got 10" would look valid.
+  assert.throws(() => make().createTimeline(trial, { n_trials: "10" }), /got "10"/);
+  assert.equal(make().createTimeline(trial, { n_trials: 3, debug: false })[0].timeline.length, 3);
+});
+
+test("the removed `controller` option throws at both the controller and timeline level", () => {
+  const config = { model: makeModel(), design_grid: DESIGN_GRID };
+  assert.throws(
+    () => createController(makeJsPsych(), { ...config, controller: "mock" }),
+    /createController: the `controller` option was removed/,
+  );
+  const ado = createController(makeJsPsych(), config);
+  assert.throws(
+    () => ado.createTimeline({ type: "x", on_finish: () => {} }, { controller: "mock" }),
+    /createTimeline: the `controller` option was removed/,
+  );
+});
+
 // recordResponse contract
 
 test("recordResponse: gated to on_finish, single-shot, and validated against the response space", async () => {
@@ -279,10 +313,9 @@ test("recordResponse: gated to on_finish, single-shot, and validated against the
   };
   const frag = ado.createTimeline(double, { n_trials: 1, debug: false });
   frag[0].on_timeline_start();
-  await assert.rejects(
-    () => frag[0].timeline[0].timeline[0].on_finish({}),
-    /only one response can be recorded/,
-  );
+  const double_row = {};
+  await frag[0].timeline[0].timeline[0].on_finish(double_row);
+  assert.match(double_row.ado_error, /only one response can be recorded/);
 
   // Out-of-range and non-integer values: rejected with mapping guidance.
   for (const bad of [2, -1, 0.5, "left", null, undefined]) {
@@ -298,15 +331,14 @@ test("recordResponse: gated to on_finish, single-shot, and validated against the
     };
     const f = ado2.createTimeline(t, { n_trials: 1, debug: false });
     f[0].on_timeline_start();
-    await assert.rejects(
-      () => f[0].timeline[0].timeline[0].on_finish({ response: bad }),
-      /integer outcome in 0\.\.1/,
-      `rejects ${JSON.stringify(bad)}`,
-    );
+    const row = { response: bad };
+    await f[0].timeline[0].timeline[0].on_finish(row);
+    assert.match(row.ado_error, /integer outcome in 0\.\.1/, `rejects ${JSON.stringify(bad)}`);
+    assert.equal(row.choice, undefined, "an invalid outcome is never recorded as a choice");
   }
 });
 
-test("forgotten recordResponse: on_finish rejects AND the experiment aborts visibly", async () => {
+test("forgotten recordResponse: the row is marked AND the experiment aborts visibly", async () => {
   const jsPsych = makeJsPsych();
   const ado = createController(jsPsych, {
     model: makeModel(),
@@ -316,12 +348,9 @@ test("forgotten recordResponse: on_finish rejects AND the experiment aborts visi
   const frag = ado.createTimeline(trial, { n_trials: 1, debug: false });
   frag[0].on_timeline_start();
   const data = {};
-  await assert.rejects(
-    () => frag[0].timeline[0].timeline[0].on_finish(data),
-    /without calling ado\.recordResponse/,
-  );
+  await frag[0].timeline[0].timeline[0].on_finish(data);
   assert.ok(jsPsych.aborted, "abortExperiment was called");
-  assert.match(jsPsych.aborted.data.ado_error, /recordResponse/);
+  assert.match(jsPsych.aborted.data.ado_error, /without calling ado\.recordResponse/);
   assert.equal(data.ado_event, "error");
 });
 
@@ -364,10 +393,9 @@ test("categorical run: K=3 outcomes flow through the public API; out-of-range re
     { n_trials: 1, debug: false },
   );
   f[0].on_timeline_start();
-  await assert.rejects(
-    () => f[0].timeline[0].timeline[0].on_finish({ response: 3 }),
-    /integer outcome in 0\.\.2/,
-  );
+  const row = { response: 3 };
+  await f[0].timeline[0].timeline[0].on_finish(row);
+  assert.match(row.ado_error, /integer outcome in 0\.\.2/);
 });
 
 test("user mapping owns raw->outcome: mapped value is the choice, raw response survives", async () => {

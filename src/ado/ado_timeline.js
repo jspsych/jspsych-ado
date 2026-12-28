@@ -56,15 +56,18 @@ function copySelectionFields(data, ado_state, design_metric) {
   data.ado_mutual_info = normalized.mutual_info;
 }
 
-/** Validate a testlet size (choice trials between refits); null/undefined means 1. */
-function normalizeTestletSize(value) {
-  if (value == null) {
-    return 1;
-  }
+/** Return `value` if it is a positive integer; throw naming the option otherwise. */
+function requirePositiveInteger(name, value) {
   if (!Number.isInteger(value) || value < 1) {
-    throw new Error(`testlet_size must be a positive integer, got ${value}`);
+    const got = typeof value === "string" ? JSON.stringify(value) : value;
+    throw new Error(`${name} must be a positive integer, got ${got}`);
   }
   return value;
+}
+
+/** Validate a testlet size (choice trials between refits); null/undefined means 1. */
+function normalizeTestletSize(value) {
+  return value == null ? 1 : requirePositiveInteger("testlet_size", value);
 }
 
 /**
@@ -85,13 +88,17 @@ function createAdoTimeline(jsPsych, adaptive_controller, config, run_context = {
   let design_queue = [];
   let design_metric_queue = [];
   let testlet_rows = [];
+  let stopped = false;
 
   if (typeof config.getChoiceTrials !== "function") {
     throw new Error("createAdoTimeline: config.getChoiceTrials must be a function.");
   }
   const testlet_size = normalizeTestletSize(config.testlet_size);
 
+  // Callers must not rethrow: a rejected jsPsych.run() skips both this message and the
+  // experiment's own on_finish (where data is often saved).
   function failExperiment(error) {
+    stopped = true; // an abort from on_timeline_start would otherwise still run the first testlet
     const message = String((error && error.message) || error);
     console.error("Adaptive controller failed:", error);
     const html =
@@ -100,6 +107,19 @@ function createAdoTimeline(jsPsych, adaptive_controller, config, run_context = {
       escapeHtml(message) +
       "</p>";
     jsPsych.abortExperiment(html, { ado_event: "error", ado_error: message });
+  }
+
+  // Wraps every on_finish in an adaptive step: a failure marks its row and aborts visibly.
+  function abortOnFailure(on_finish) {
+    return async function (data) {
+      try {
+        await on_finish.call(this, data);
+      } catch (error) {
+        data.ado_event = "error";
+        data.ado_error = String((error && error.message) || error);
+        failExperiment(error);
+      }
+    };
   }
 
   function setDesignQueue(result) {
@@ -156,7 +176,6 @@ function createAdoTimeline(jsPsych, adaptive_controller, config, run_context = {
   // signals should_stop. With no stopping config max_trials = n_trials (fixed length).
   const stopping_resolved = normalizeStoppingConfig(config.stopping, config.n_trials);
   const max_trials = stopping_resolved.max_trials;
-  let stopped = false;
 
   const trials = [];
   let testlet_trials = [];
@@ -206,42 +225,35 @@ function createAdoTimeline(jsPsych, adaptive_controller, config, run_context = {
 
     // End of the whole adaptive step (after the LAST trial, which may follow the response
     // trial, e.g. a feedback screen): refit + refill at testlet boundaries, else advance.
-    const runStepEnd = async function (error_row) {
-      try {
-        if (at_boundary) {
-          const batch = testlet_rows.slice();
-          testlet_rows.length = 0;
-          const payload = testlet_size === 1 ? batch[0] : batch;
-          const result = await adaptive_controller.update(payload);
-          setDesignQueue(result);
-          stopped = Boolean(result.should_stop);
-          const next_designs = result.next_designs.slice();
-          const next_design_metrics = metricsFromResult(result, next_designs.length);
-          for (const row of batch) {
-            copyPosteriorFields(row, result);
-            copyUpdateFields(row, result, batch.length, next_designs, next_design_metrics);
-          }
-          // Display-only; a failed chunk load or chart error never aborts the run.
-          if (run_context.debug) {
-            try {
-              const dbg = await loadDebugUi();
-              dbg.logAdoTrial(run_context, batch[batch.length - 1], result, config);
-              dbg.appendPosteriorHistory(run_context, result);
-              dbg.appendInformationGainHistory(run_context, batch, result);
-              dbg.updateLiveCharts(run_context);
-              dbg.updateInformationGainPanel(run_context);
-            } catch (debug_error) {
-              console.warn("ADO debug UI unavailable; continuing without it:", debug_error);
-            }
-          }
-        } else {
-          advanceWithinTestlet();
+    const runStepEnd = async function () {
+      if (!at_boundary) {
+        advanceWithinTestlet();
+        return;
+      }
+      const batch = testlet_rows.slice();
+      testlet_rows.length = 0;
+      const payload = testlet_size === 1 ? batch[0] : batch;
+      const result = await adaptive_controller.update(payload);
+      setDesignQueue(result);
+      stopped = Boolean(result.should_stop);
+      const next_designs = result.next_designs.slice();
+      const next_design_metrics = metricsFromResult(result, next_designs.length);
+      for (const row of batch) {
+        copyPosteriorFields(row, result);
+        copyUpdateFields(row, result, batch.length, next_designs, next_design_metrics);
+      }
+      // Display-only; a failed chunk load or chart error never aborts the run.
+      if (run_context.debug) {
+        try {
+          const dbg = await loadDebugUi();
+          dbg.logAdoTrial(run_context, batch[batch.length - 1], result, config);
+          dbg.appendPosteriorHistory(run_context, result);
+          dbg.appendInformationGainHistory(run_context, batch, result);
+          dbg.updateLiveCharts(run_context);
+          dbg.updateInformationGainPanel(run_context);
+        } catch (debug_error) {
+          console.warn("ADO debug UI unavailable; continuing without it:", debug_error);
         }
-      } catch (error) {
-        error_row.ado_event = "error";
-        error_row.ado_error = String((error && error.message) || error);
-        failExperiment(error);
-        throw error;
       }
     };
 
@@ -249,15 +261,8 @@ function createAdoTimeline(jsPsych, adaptive_controller, config, run_context = {
     const response_is_last = response_trial === last_trial;
 
     response_trial.on_finish = async function (data) {
-      try {
-        if (inner_on_finish) {
-          await Promise.resolve(inner_on_finish.call(this, data));
-        }
-      } catch (error) {
-        data.ado_event = "error";
-        data.ado_error = String((error && error.message) || error);
-        failExperiment(error);
-        throw error;
+      if (inner_on_finish) {
+        await inner_on_finish.call(this, data);
       }
       const design = current_design;
       const choice = data.__ado_response;
@@ -275,7 +280,7 @@ function createAdoTimeline(jsPsych, adaptive_controller, config, run_context = {
       testlet_rows.push(data);
 
       if (response_is_last) {
-        await runStepEnd(data);
+        await runStepEnd();
       }
     };
 
@@ -283,10 +288,16 @@ function createAdoTimeline(jsPsych, adaptive_controller, config, run_context = {
       const inner_last_on_finish = last_trial.on_finish;
       last_trial.on_finish = async function (data) {
         if (inner_last_on_finish) {
-          await Promise.resolve(inner_last_on_finish.call(this, data));
+          await inner_last_on_finish.call(this, data);
         }
-        await runStepEnd(data);
+        await runStepEnd();
       };
+    }
+
+    for (const trial of choice_trials) {
+      if (trial.on_finish) {
+        trial.on_finish = abortOnFailure(trial.on_finish);
+      }
     }
 
     testlet_trials.push(...choice_trials);
@@ -306,7 +317,7 @@ function createAdoTimeline(jsPsych, adaptive_controller, config, run_context = {
           initializeAdo();
         } catch (error) {
           failExperiment(error);
-          throw error;
+          return;
         }
         hooks.onTimelineStart?.({
           getDesign: () => current_design,
@@ -334,4 +345,4 @@ function createAdoTimeline(jsPsych, adaptive_controller, config, run_context = {
   ];
 }
 
-export { createAdoTimeline, normalizeTestletSize };
+export { createAdoTimeline, normalizeTestletSize, requirePositiveInteger };

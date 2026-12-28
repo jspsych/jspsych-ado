@@ -4,7 +4,11 @@
 
 import { createStanAdoController } from "./controllers/stan_ado_controller.js";
 import { createStanWorkerClient } from "./controllers/stan_worker_client.js";
-import { createAdoTimeline, normalizeTestletSize } from "./ado/ado_timeline.js";
+import {
+  createAdoTimeline,
+  normalizeTestletSize,
+  requirePositiveInteger,
+} from "./ado/ado_timeline.js";
 import { enumerateDesigns } from "./ado/mi_engine.js";
 import { arange, linspace } from "./ado/grid.js";
 import {
@@ -40,6 +44,15 @@ function resolveDebug(value) {
   }
   const flag = new URLSearchParams(globalThis.location?.search ?? "").get("debug");
   return flag != null && !/^(0|false|off|no)$/i.test(flag);
+}
+
+function rejectControllerOption(config, context) {
+  if (config.controller != null) {
+    throw new Error(
+      `${context}: the \`controller\` option was removed (there is no "mock" controller); ` +
+        "use a small `stan` budget for fast iteration.",
+    );
+  }
 }
 
 /**
@@ -130,12 +143,7 @@ function createController(jsPsych, config = {}) {
     stan_runtime = { client, ready };
     return stan_runtime;
   }
-  if (config.controller != null) {
-    throw new Error(
-      'createController: the `controller` option was removed (there is no "mock" controller); ' +
-        "use a small `stan` budget for fast iteration.",
-    );
-  }
+  rejectControllerOption(config, "createController");
 
   const candidate_designs = enumerateDesigns(config.design_grid);
   validateDesignGridForModel(candidate_designs, adapter, adapter.id);
@@ -225,11 +233,12 @@ function createController(jsPsych, config = {}) {
      *   array of trials shown per adaptive step (fixation, stimulus, response, ...),
      *   or a factory (ctx) => trial(s) for fully dynamic steps.
      * @param {Object} [timeline_config] - Per-timeline overrides of the controller
-     *   config (n_trials, stopping, testlet_size, controller, design_strategy, debug,
+     *   config (n_trials, stopping, testlet_size, design_strategy, debug,
      *   response_labels, response_trial_index, describeDesign, simulate, ...).
      * @returns {Array} jsPsych timeline fragment to spread into jsPsych.run([...]).
      */
     createTimeline(trial_or_trials, timeline_config = {}) {
+      rejectControllerOption(timeline_config, "ado.createTimeline");
       const uses_trial_factory = typeof trial_or_trials === "function";
       const static_trial_info = uses_trial_factory
         ? null
@@ -238,7 +247,10 @@ function createController(jsPsych, config = {}) {
         ? static_trial_info.trials[static_trial_info.response_trial_index]
         : null;
 
-      const n_trials = timeline_config.n_trials ?? config.n_trials ?? DEFAULT_N_TRIALS;
+      const n_trials = requirePositiveInteger(
+        "n_trials",
+        timeline_config.n_trials ?? config.n_trials ?? DEFAULT_N_TRIALS,
+      );
       const testlet_size = normalizeTestletSize(
         timeline_config.testlet_size ?? config.testlet_size,
       );
