@@ -14,4 +14,4 @@ Complete experiments, one page each. They run at `https://jspsych.github.io/jsps
 | [`halberda_dot_comparison`](halberda_dot_comparison/)       | Canvas trials; the model sees correct or incorrect, not the key. Needs a keyboard.                                 |
 | [`magnitude_estimation`](magnitude_estimation/)             | A numeric response. Add `?simulate=data-only` for a simulated participant.                                         |
 
-The charts are `shared/posterior_charts.js`; copy it into your own page to watch a run or to end with a summary.
+The charts are `delay_discounting/posterior_charts.js`; copy it to watch a run of your own or to end with a summary.

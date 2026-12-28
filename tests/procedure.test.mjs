@@ -3,9 +3,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createADO, models } from "../src/index.js";
 import { summarize } from "../src/information.js";
 import "./node_worker.mjs";
-const { createADO, models } = await import("../src/index.js");
+
 const warnings = [];
 console.warn = (text) => warnings.push(text);
 
@@ -14,7 +15,7 @@ const jsPsych = (rows = []) => ({
   adaptive: {},
   version: () => "8.5.0",
   getInitSettings: () => ({}),
-  getStartTime: () => undefined,
+  abortExperiment() {},
   data: { getLastTrialData: () => ({ values: () => rows.slice(-1) }) },
 });
 
@@ -92,7 +93,7 @@ test("the information of a design that was picked at random is its own", async (
 // The mean is a + b * x. If the model learns, x is the sum of this and the last design: every answer moves all predictions.
 const LAST = "(n > 1 && answered > 0 ? x[min(n - 1, answered)] : 0)";
 for (const [name, noise, data, sum] of [
-  ["however small the noise is", 0.02, "", "x[n]"], // the steps of RANGE are 0.18 wide
+  ["however small the noise is", 0.02, "", "x[n] /* answered */"], // the steps of RANGE are 0.18 wide
   ["however far an answer moves the predictions", 0.15, "int answered;", `(x[n] + ${LAST})`],
 ])
   test(`the information of a number is right, ${name}`, async () => {
@@ -204,9 +205,9 @@ test("what counts as a response", async () => {
     const rows = [];
     const ado = await start(options, rows);
     rows.push({ rt });
-    if (counts instanceof RegExp) await assert.rejects(ado.update(given), counts);
+    await ado.update(given);
+    if (counts instanceof RegExp) assert.match(rows[0].ado_error, counts);
     else {
-      await ado.update(given);
       const { response, error } = ado.history[0];
       assert.deepEqual({ response, error }, { response: counts, error: undefined });
     }
@@ -243,6 +244,9 @@ test("update() too early, twice, and too late", async () => {
   await assert.rejects(ado.update(1), /has not finished/);
   await first;
   await assert.rejects(ado.update(1), /after the procedure was done/);
+  // Repeating a run after an experiment: there is nothing left to end.
+  const repeated = await start({}, [{ rt: 500 }]);
+  await assert.rejects(repeated.update("Later"), /needs one of 0, 1/);
 });
 
 test("saved.config and the same responses repeat a run", async () => {
@@ -263,12 +267,10 @@ test("saved.config and the same responses repeat a run", async () => {
   assert.equal(seeds.size, 2, "participants get the same designs");
 });
 
-test("the browser asks whether an author has changed their model file", async () => {
-  const { fetch } = globalThis;
-  const asked = [];
-  globalThis.fetch = async (url, { cache }) => (asked.push(cache), new Response(program()));
+test("the browser asks whether an author has changed their model file", async (t) => {
+  const { mock } = t.mock.method(globalThis, "fetch", async () => new Response(program()));
   for (const model of ["my_model.stan", models.hyperbolic]) await start({ model });
-  globalThis.fetch = fetch;
+  const asked = mock.calls.map(({ arguments: [, options] }) => options.cache);
   assert.deepEqual(asked, ["no-cache", "default"]);
 });
 
@@ -295,7 +297,11 @@ test("a simulated number has the model's noise, although the `steps` are wider",
 test("mistakes in the use of simulate()", async () => {
   const ado = await start();
   await ado.ready(true);
-  assert.throws(ado.simulate({ a: 0, b: 0 }), /once, when you write the trial, and not inside/);
+  const answer = ado.simulate({ a: 0, b: 0 });
+  assert.throws(answer, /once, when you write the trial, and not inside/);
+  await ado.ready(true);
+  // The buttons the wrong way round would make the study look worse than it is.
+  await assert.rejects(ado.update(1 - answer().data.response), /response was y = \d, but/);
   ado.simulate({ a: 0 });
   await assert.rejects(ado.ready(true), /ado\.simulate\(\) needs a value .* missing data for b/);
   // Without a usable probability, the last of the responses would always be the answer.
@@ -429,18 +435,17 @@ for (const x of [
     ["a predictor standardized on the whole data set", "a + b * (x[n] - mean(x)) / sd(x)"],
     ["a predictor divided by its largest size", "a + b * x[n] / max(abs(x))"],
     ["the previous response", "a + b * x[n] + (n > 1 ? y[n - 1] : 0)"],
-  ])
-    refused(`${what}, ${x.length} designs`, OTHER_ROWS, { block: each(logit) }, { designs: { x } });
+    ["the response itself", "a + b * x[n] + (min(n, answered) > 0 ? y[min(n, answered)] : 0)"],
+  ]) {
+    const parts = { data: "int answered;", block: each(logit) };
+    refused(`${what}, ${x.length} designs`, OTHER_ROWS, parts, { designs: { x } });
+  }
 refused(
   "a change of design",
   OTHER_ROWS,
   number("normal_lpdf(y[n] | a + b * (n > 1 && x[n] != x[n - 1]), 1)"),
   { responses: RANGE },
 );
-refused("the response itself instead of the previous one", OTHER_ROWS, {
-  data: "int answered;",
-  block: each("a + b * x[n] + (min(n, answered) > 0 ? y[min(n, answered)] : 0)"),
-});
 refused("learning that is forgotten for the next trial", OTHER_ROWS, {
   data: "int answered;",
   block: each("a + b * x[n] + (n <= answered && n > 1 ? x[n - 1] : 0)"),

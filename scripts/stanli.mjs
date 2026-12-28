@@ -5,28 +5,25 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-const files = [
+const root = join(import.meta.dirname, "..");
+const ours = join(root, "core/stanli/");
+const patched = mkdtempSync(join(tmpdir(), "stanli-"));
+process.on("exit", () => rmSync(patched, { recursive: true }));
+
+cpSync(join(root, "node_modules/@seantalts/stanli"), patched, { recursive: true });
+execFileSync("patch", ["-p1", "-s", "-d", patched, "-i", ours + "jspsych-ado.patch"], {
+  stdio: "inherit",
+});
+
+for (const file of [
   "index.mjs",
   "worker.js",
   "stanli.js",
   "stanli-compiler.js",
   "stanli.wasm",
   "LICENSE",
-];
-const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
-const ours = path("../core/stanli/");
-const patched = mkdtempSync(join(tmpdir(), "stanli-"));
-process.on("exit", () => rmSync(patched, { recursive: true }));
-
-for (const file of files)
-  cpSync(path(`../node_modules/@seantalts/stanli/${file}`), join(patched, file));
-execFileSync("patch", ["-p1", "-s", "-d", patched, "-i", ours + "jspsych-ado.patch"], {
-  stdio: "inherit",
-});
-
-for (const file of files) {
+]) {
   const right = join(patched, file);
   const copy = file.replace(".mjs", ".js"); // some servers, such as JATOS before 3.12, do not know .mjs
   if (process.argv.includes("--write")) cpSync(right, ours + copy);

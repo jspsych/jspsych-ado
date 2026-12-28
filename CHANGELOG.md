@@ -18,7 +18,7 @@ affected.
 - `createADO()` returns an adaptive procedure with the members jsPsych's own staircases have (`level`, `done`,
   `update()`, ...), so the experiment is an ordinary jsPsych timeline with a `loop_function`. It needs jsPsych 8.4 or
   later.
-- A participant's first visit loads 3 MB, or 5.6 MB in Safari (0.4 MB before), and needs Chrome 103, Firefox 100 or Safari 16.4, or later.
+- A participant's first visit loads 3 MB, or 5.6 MB in a private window of Safari (0.4 MB before), and needs Chrome 103, Firefox 100 or Safari 16.4, or later.
 
 ```diff
  import { initJsPsych } from "jspsych";
@@ -76,7 +76,7 @@ affected.
 | `simulate: { participant, rt_ms, respond, seed }`                                               | On the trial: `simulation_options: ado.simulate(participant, respond)`, where `respond(y)` returns what the trial records, with an `rt` if it should not be 500 ms. To repeat a simulated run, call `jsPsych.randomization.setSeed(seed)` before `createADO()` |
 | `createTimeline((ctx) => trials)`                                                               | Parameters that are functions, as in any jsPsych timeline                                                                                                                                                                                                      |
 | `testlet_size`                                                                                  | Gone. The model is refitted after every response                                                                                                                                                                                                               |
-| `debug`, `?debug=1`, `describeDesign`, `response_labels`, `session_id`                          | Gone. `ado.history` holds the run; `demos/shared/posterior_charts.js` draws it                                                                                                                                                                                 |
+| `debug`, `?debug=1`, `describeDesign`, `response_labels`, `session_id`                          | Gone. `ado.history` holds the run; `demos/delay_discounting/posterior_charts.js` draws it                                                                                                                                                                      |
 | `validateModel`, `arange`, `linspace`, `makeStanDataBuilder`, `parseStanPriors`, `prepareModel` | Gone                                                                                                                                                                                                                                                           |
 
 ### In the model

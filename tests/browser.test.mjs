@@ -89,7 +89,7 @@ function simulate() {
 test("demos", { concurrency: 4 }, (t) =>
   Promise.all(
     readdirSync(join(root, "demos"), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && entry.name !== "shared")
+      .filter((entry) => entry.isDirectory())
       .map(({ name }) => t.test(name, () => passes(`${here}demos/${name}/`, simulate))),
   ),
 );

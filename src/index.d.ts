@@ -22,7 +22,7 @@ export interface ADOConfig<D extends Design = Design> {
   designs: { [K in keyof D]: D[K] | readonly D[K][] } | readonly D[];
   /**
    * The values that `y` can take; [0, 1] if omitted. A range is divided into `steps` (100) parts; after the first
-   * trials, only the part of it where responses are expected, unless the model learns (it uses `answered`).
+   * trials, only the part of it where responses are expected, unless the model learns (it declares `answered`).
    */
   responses?: readonly number[] | { min: number; max: number; steps?: number };
   /** The largest number of trials. With `sd`, stop earlier: when every listed parameter is known this precisely. */

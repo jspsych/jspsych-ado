@@ -66,6 +66,6 @@
     "printWidth": 100
   },
   "lint-staged": {
-    "*.{js,mjs,cjs,ts,json,md,css}": "prettier --write"
+    "*": "prettier --write --ignore-unknown"
   }
 }

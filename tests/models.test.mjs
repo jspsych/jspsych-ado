@@ -3,10 +3,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { summarize } from "../src/information.js";
+import { compile, withKnownParameters } from "../src/stan.js";
 import "./node_worker.mjs";
-const { compile, withKnownParameters } = await import("../src/stan.js");
-
-const reference = JSON.parse(readFileSync(new URL("./reference.json", import.meta.url), "utf8"));
+import reference from "./reference.json" with { type: "json" };
 
 /** Data for a program, from rows of { design, response }. */
 const pack = (rows, designVariables) => ({
@@ -32,9 +32,8 @@ function summary(draws) {
   const size = draws.length / 40;
   const batches = Array.from({ length: 40 }, (_, b) => at(draws.slice(b * size, (b + 1) * size)));
   return at(draws).map((value, i) => {
-    const v = batches.map((x) => x[i]),
-      c = v.reduce((p, q) => p + q) / 40;
-    return [value, Math.sqrt(v.reduce((p, x) => p + (x - c) ** 2, 0) / 39 / 40)];
+    const { sd } = summarize([Float64Array.from(batches, (quantiles) => quantiles[i])]);
+    return [value, sd / Math.sqrt(40)];
   });
 }
 

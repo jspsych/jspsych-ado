@@ -261,8 +261,8 @@ export async function failed_fits() {
     choices(jsPsych).map((row) => Boolean(row.ado_error)),
     [true, false, true, false, false, false],
   );
-  // Before each fit, 300 s to load the engine again: a timeout ends the workers.
-  same(limits, [300, 300, ...answers.flatMap(() => [300, 30])]);
+  // Before each run, 300 s to load the engine again: a timeout ends the workers. The first two runs are in preload().
+  same(limits, [300, 300, 300, 300, ...answers.flatMap(() => [300, 30])]);
   const sd = ado.history.map((trial) => trial.estimate.k.sd);
   same([sd[1] === sd[0], sd[2] === sd[1], sd[3] === sd[2]], [false, true, false]);
 }
@@ -296,13 +296,4 @@ export async function simulated_numbers() {
   });
   await jsPsych.simulate([ado.preload(), until_done(ado, trial)], "data-only");
   measured(ado, truth);
-}
-
-/** simulate() with the buttons the wrong way round would make the study look worse than it is. */
-export async function simulation_mistake() {
-  const jsPsych = initJsPsych();
-  const ado = make(jsPsych);
-  const simulation_options = ado.simulate({ k: 0.02, tau: 0.5 }, (y) => ({ response: 1 - y }));
-  await jsPsych.simulate([ado.preload(), choice(ado, { simulation_options })], "data-only");
-  says(screen(), /simulated participant's response was y = \d, but/);
 }

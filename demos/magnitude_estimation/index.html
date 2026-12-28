@@ -56,7 +56,7 @@
   const experiment = [instructions, ado.preload(), estimation];
 
   // ?simulate=data-only or ?simulate=visual runs a simulated participant.
-  const mode = new URLSearchParams(location.search).get("simulate");
+  const mode = jsPsych.data.getURLVariable("simulate");
   if (mode) jsPsych.simulate(experiment, mode);
   else jsPsych.run(experiment);
 </script>
