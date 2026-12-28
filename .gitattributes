@@ -1,0 +1,3 @@
+# Collapsed in diffs and left out of the language statistics.
+core/stanli/* linguist-vendored linguist-generated
+tests/reference.json linguist-generated

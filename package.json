@@ -1,7 +1,7 @@
 {
   "name": "jspsych-ado",
-  "version": "0.3.0",
-  "description": "In-browser adaptive design optimization (ADO) for jsPsych experiments — Stan/WASM, no server, no Python.",
+  "version": "0.4.0",
+  "description": "Adaptive Design Optimization for jsPsych: each trial shows one of the designs that are expected to teach you the most about this participant. Models are Stan programs that run in the browser.",
   "type": "module",
   "license": "MIT",
   "keywords": [
@@ -21,6 +21,7 @@
   "bugs": {
     "url": "https://github.com/jspsych/jspsych-ado/issues"
   },
+  "author": "The jspsych-ado contributors",
   "main": "./src/index.js",
   "types": "./src/index.d.ts",
   "exports": {
@@ -28,45 +29,35 @@
       "types": "./src/index.d.ts",
       "default": "./src/index.js"
     },
-    "./models/*": "./src/models/*",
     "./package.json": "./package.json"
   },
-  "sideEffects": [
-    "**/model.js",
-    "**/main.js"
-  ],
+  "sideEffects": false,
   "files": [
     "src",
-    "core/tinystan",
-    "README.md",
-    "CHANGELOG.md",
-    "LICENSE"
+    "core/stanli",
+    "CHANGELOG.md"
   ],
   "scripts": {
-    "test": "node --test tests/js/*.test.mjs",
-    "test:wasm": "node tests/wasm/hyperbolic_recovery.mjs && node tests/wasm/weber_recovery.mjs && node tests/wasm/exponential_recovery.mjs && node tests/wasm/line_length_3ifc_recovery.mjs && node tests/wasm/magnitude_estimation_recovery.mjs && node tests/wasm/stopping_recovery.mjs && node tests/wasm/likelihood_parity.mjs && node tests/wasm/locate_file.mjs",
-    "test:browser": "node tests/browser/controller_api.mjs && node tests/browser/compile_preload.mjs && node tests/browser/dd_tutorial.mjs && node tests/browser/size_discrimination.mjs && node tests/browser/dd.mjs && node tests/browser/line_length_discrimination.mjs && node tests/browser/halberda_dot_comparison.mjs && node tests/browser/magnitude_estimation.mjs && node tests/browser/byo_model_exponential.mjs && node tests/browser/byo_task_money_choice.mjs",
-    "patch:wasm": "node scripts/patch-wasm-glue.mjs",
-    "test:bundler": "node tests/bundler/run.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc --noEmit",
-    "prepublishOnly": "npm test && npm run typecheck",
+    "check": "npm run format:check && npm run typecheck && node scripts/stanli.mjs && npm test",
+    "prepublishOnly": "npm run check",
     "prepare": "husky"
   },
-  "author": "The jspsych-ado contributors",
-  "engines": {
-    "node": ">=20"
-  },
   "peerDependencies": {
-    "jspsych": ">=8"
+    "jspsych": ">=8.4"
   },
   "devDependencies": {
+    "@seantalts/stanli": "0.45.0",
+    "jspsych": "^8.5.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.1",
     "prettier": "^3.10.3",
     "puppeteer": "^26.3.0",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "vite": "^8.0.0"
   },
   "prettier": {
     "printWidth": 100

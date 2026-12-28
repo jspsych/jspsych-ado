@@ -1,0 +1,185 @@
+--- a/index.mjs
++++ b/index.mjs
+@@ -74,7 +74,7 @@
+ 
+   function spawn() {
+     const slot = {
+-      worker: new Worker(new URL("./worker.js", import.meta.url)),
++      worker: spawnWorker(),
+       busy: true,
+       dead: false,
+       cancel: null,
+@@ -592,9 +592,11 @@
+       sampler,
+       maxError: runOpts.maxError == null ? 0 : runOpts.maxError,
+       pathfinderInit,
++      // jspsych-ado: { data: [...], output, density }, see predict() in worker.js
++      ...(runOpts.predict && { mir, predict: { ...runOpts.predict, data: runOpts.predict.data.map(serializeData) } }),
+     }, { ...runOpts, key: modelKey }).then((done) => {
+       const { names, samples: nSamples, generatedStart, pathfinder,
+-              sampler: usedSampler, maxDepth } = done;
++              sampler: usedSampler, maxDepth, predicted, nParameters } = done;
+       const ms = stancMs > 0
+           ? { ...done.ms, stanc: stancMs,
+               total: done.ms.total + stancMs }
+@@ -606,7 +608,7 @@
+       });
+       const samplerStats = done.samplerStats
+           ? new Float64Array(done.samplerStats) : null;
+-      return { names, samples: nSamples, generatedStart, columns, ms,
++      return { names, samples: nSamples, generatedStart, columns, ms, predicted, nParameters,
+                pathfinder, sampler: usedSampler, maxDepth, samplerStats };
+     });
+   }
+@@ -844,3 +846,11 @@
+ export function diagnoseReport(fits, opts) {
+   return runtime().diagnoseReport(fits, opts);
+ }
++
++function spawnWorker() {
++  const url = new URL("./worker.js", import.meta.url);
++  // A page may not start a worker from another origin, but a same-origin stub may importScripts one.
++  const w = new Worker(url.origin === origin ? url : URL.createObjectURL(new Blob([`importScripts(${JSON.stringify(url.href)})`])));
++  w.postMessage({ cmd: "assets", runtime: new URL("./stanli.js", import.meta.url).href, compiler: new URL("./stanli-compiler.js", import.meta.url).href, wasm: new URL("./stanli.wasm", import.meta.url).href });
++  return w;
++}
+--- a/worker.js
++++ b/worker.js
+@@ -7,6 +7,8 @@
+ // Each heavy artifact is loaded lazily on first use so neither role pays for
+ // the other.
+ "use strict";
++let assets;
++self.addEventListener("message", (e) => { if (e.data.cmd === "assets") { assets = e.data; e.stopImmediatePropagation(); } });
+ 
+ // Load the WASM runtime lazily on the first command that needs it, so a
+ // compile-only worker never downloads or instantiates stanli.wasm. A failed
+@@ -17,8 +19,8 @@
+ function runtime() {
+   if (!ready) {
+     if (typeof globalThis.createStanli !== "function")
+-      importScripts("stanli.js");
+-    const p = createStanli().then((M) => {
++      importScripts(assets.runtime);
++    const p = createStanli({ locateFile: (f) => (f === "stanli.wasm" ? assets.wasm : f) }).then((M) => {
+       moduleInstance = M;
+       return M;
+     });
+@@ -114,7 +116,7 @@
+ }
+ 
+ function ensureStanc() {
+-  if (!hasStanc()) importScripts("stanli-compiler.js");
++  if (!hasStanc()) importScripts(assets.compiler);
+ }
+ 
+ // The MIR and the compiler's warnings. Defaults to stanli_compile_model
+@@ -325,6 +327,7 @@
+     i32("warmup", warmup);
+     i32("samples", samples);
+     i32("refresh", live ? 1 : 0);
++    i32("log_messages", 0);  // jspsych-ado: a refit after every trial would flood the console
+     new Float64Array(M.HEAPF64.buffer, optsPtr + so.fields.delta, 1)[0] =
+         +req.delta;
+     if (initPtr) u32("inits", initPtr);
+@@ -334,6 +337,8 @@
+ 
+     const valuesPtr = scope.alloc(8 * samples * width);
+     const statsPtr = scope.alloc(8 * samples * 7);
++    const n = Number(M._stanli_n_unconstrained(model));
++    const drawsPtr = req.predict ? scope.alloc(8 * samples * n) : 0;
+     // refresh 1 calls back after every transition; the row of a sampling
+     // transition is already in `values` then.
+     const cbPtr = !live ? 0 : scope.addFn((chain, iteration, total, isWarmup) => {
+@@ -345,15 +350,56 @@
+       new Uint32Array(M.HEAPF64.buffer, runCbPtr + co.fields.progress, 1)[0] =
+           cbPtr;
+     const rc = M._stanli_sample(
+-        model, optsPtr, metricPtr, 0, 0, statsPtr, valuesPtr,
++        model, optsPtr, metricPtr, 0, drawsPtr, statsPtr, valuesPtr,
+         runCbPtr, 0, errPtr, errLen);
+     if (rc !== 0) throw new Error(M.UTF8ToString(errPtr));
+     return {
+       cols: transposeCols(M, valuesPtr, samples, width),
++      predicted: req.predict?.data.map((json) => predict(M, req, json, drawsPtr, n, samples, errPtr, errLen)),
+       stats: M.HEAPF64.slice(statsPtr / 8, statsPtr / 8 + samples * 7),
+       maxDepth: new Int32Array(M.HEAPF64.buffer,
+                                optsPtr + so.fields.max_depth, 1)[0],
+     };
++  });
++}
++
++// jspsych-ado: one output of the program (req.predict.output, a vector) on other data (one of req.predict.data),
++// evaluated at every draw, as CmdStan's generate_quantities method does. Returns the draws one after another, and what
++// Stan says about the first draw for which the program fails.
++function predict(M, req, dataJson, drawsPtr, n, samples, errPtr, errLen) {
++  return withWasmScope(M, ({ alloc, cstr }) => {
++    const mo = structLayout(M, "stanli_model_opts");
++    const optsPtr = alloc(mo.size);
++    M._stanli_model_opts_init(optsPtr);
++    new Uint32Array(M.HEAPF64.buffer, optsPtr + mo.fields.seed, 1)[0] = req.seed >>> 0;
++    const model = M._stanli_model_new_with_opts(cstr(req.mir), cstr(dataJson), optsPtr, errPtr, errLen);
++    if (!model) throw new Error(M.UTF8ToString(errPtr));
++    try {
++      if (Number(M._stanli_n_unconstrained(model)) !== n)
++        throw new Error("the number of parameters must not depend on the data");
++      const width = Number(M._stanli_n_output_columns(model));
++      const wanted = [];
++      for (let i = 0; i < width; ++i)
++        if (M.UTF8ToString(M._stanli_output_column_name(model, BigInt(i))).startsWith(req.predict.output + "."))
++          wanted.push(i);
++      const count = wanted.length;
++      const values = new Float64Array(samples * count).fill(NaN);
++      const rowPtr = alloc(8 * width);
++      const lp = req.predict.density ? new Float64Array(samples).fill(NaN) : null;
++      const lpPtr = alloc(8);
++      let reason = "";
++      M._stanli_wa_seed(model, req.seed >>> 0, chainIdOf(req));
++      for (let s = 0; count && s < samples; ++s) {
++        if (M._stanli_wa_row(model, drawsPtr + 8 * n * s, rowPtr) === 0)
++          values.set(M.HEAPF64.subarray(rowPtr / 8 + wanted[0], rowPtr / 8 + wanted[0] + count), s * count);
++        else if (!reason && M._stanli_grad(model, drawsPtr + 8 * n * s, 1, lpPtr, 0, errPtr, errLen) !== 0)
++          reason = M.UTF8ToString(errPtr);
++        if (lp && M._stanli_grad(model, drawsPtr + 8 * n * s, 1, lpPtr, 0, 0, 0) === 0) lp[s] = M.HEAPF64[lpPtr / 8];
++      }
++      return { count, values, lp, reason };
++    } finally {
++      M._stanli_model_free(model);
++    }
+   });
+ }
+ 
+@@ -545,6 +591,7 @@
+       let samplerStats = null;
+       let maxDepth = null;  // NUTS only
+       let cols = null;  // output columns, column-major
++      let predicted;
+       if (sampler === "pathfinder") {
+         const run = samplePathfinder(M, model, req, samples, nCon, errPtr,
+                                      errLen);
+@@ -564,6 +611,7 @@
+         const run = sampleNuts(M, model, req, warmup, samples, initPtr, nCon,
+                                live, errPtr, errLen);
+         cols = run.cols;
++        predicted = run.predicted;
+         samplerStats = run.stats;
+         maxDepth = run.maxDepth;
+       }
+@@ -575,6 +623,8 @@
+           maxDepth,
+           samplerStats: samplerStats ? samplerStats.buffer : null,
+           columns: cols.buffer,
++          predicted,
++          nParameters: Number(M._stanli_n_constrained(model)),
+           // Tells the page whether this model depends on its build seed.
+           tdRng,
+           ms: {
+@@ -584,7 +634,7 @@
+             total: performance.now() - t0,
+           },
+         },
+-      }, samplerStats ? [cols.buffer, samplerStats.buffer] : [cols.buffer]);
++      }, [cols.buffer, samplerStats?.buffer, ...(predicted ?? []).map((p) => p.values.buffer)].filter(Boolean));
+     });
+   } catch (err) {
+     releaseModel(M);
