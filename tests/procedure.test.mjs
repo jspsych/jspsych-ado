@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { summarize } from "../src/information.js";
 import "./node_worker.mjs";
-const { createADO } = await import("../src/index.js");
+const { createADO, models } = await import("../src/index.js");
 const warnings = [];
 console.warn = (text) => warnings.push(text);
 
@@ -89,28 +89,40 @@ test("the information of a design that was picked at random is its own", async (
     assert.equal(information > 0.005, design.x === 4, `${design.x}: ${information}`);
 });
 
-test("the information of a number is right, however small the noise is", async () => {
-  const noise = 0.02; // the steps of RANGE are 0.18 wide
-  const model = program(number(`normal_lpdf(y[n] | a + b * x[n], ${noise})`));
-  const designs = { x: [-2, -1, 0, 1, 2] };
-  const ado = await start({ model, designs, responses: RANGE, stop: { trials: 14 } });
-  assert.match(warnings.splice(0).join(), /`steps` that are not much larger than the noise/);
-  // The eighth response is a surprise: the predictions jump to where the steps are not narrow.
-  while (!ado.done) await ado.update(ado.design.x / 2 + (ado.trial_count === 7 ? 3 : 0));
+// The mean is a + b * x. If the model learns, x is the sum of this and the last design: every answer moves all predictions.
+const LAST = "(n > 1 && answered > 0 ? x[min(n - 1, answered)] : 0)";
+for (const [name, noise, data, sum] of [
+  ["however small the noise is", 0.02, "", "x[n]"], // the steps of RANGE are 0.18 wide
+  ["however far an answer moves the predictions", 0.15, "int answered;", `(x[n] + ${LAST})`],
+])
+  test(`the information of a number is right, ${name}`, async () => {
+    const model = program({ ...number(`normal_lpdf(y[n] | a + b * ${sum}, ${noise})`), data });
+    const designs = { x: [-2, -1, 0, 1, 2] };
+    const ado = await start({ model, designs, responses: RANGE, stop: { trials: 14 } });
+    assert.match(warnings.splice(0).join(), /`steps` that are not much larger than the noise|^$/);
+    const seen = [];
+    while (!ado.done) {
+      const x = ado.design.x + ((data && ado.history.at(-1)?.design.x) || 0);
+      // The eighth response is a surprise: the predictions jump to where the steps are not narrow.
+      await ado.update(x + (seen.length === 7 ? 3 : 0));
 
-  ado.history.forEach(({ design: { x }, information }, i, history) => {
-    const seen = history.slice(0, i).map((trial) => trial.design.x);
-    const sum = (f) => seen.reduce((total, x) => total + f(x), noise ** 2); // the prior is standard normal
-    const [n, squares, linear] = [sum(() => 1), sum((x) => x * x), sum((x) => x) - noise ** 2];
-    const exact =
-      Math.log(1 + (squares - 2 * linear * x + n * x * x) / (n * squares - linear ** 2)) / 2;
-    const limit = [0, 1, 2, 9].includes(i) ? 0.5 : 0.05; // the steps are still wide, or wide again
-    assert.ok(
-      Math.abs(information - exact) < limit,
-      `trial ${i + 1}: ${information}, not ${exact}`,
-    );
+      const total = (f) => seen.reduce((sum, x) => sum + f(x), noise ** 2); // the prior is standard normal
+      const [n, squares, linear] = [
+        total(() => 1),
+        total((x) => x * x),
+        total((x) => x) - noise ** 2,
+      ];
+      const exact =
+        Math.log(1 + (squares - 2 * linear * x + n * x * x) / (n * squares - linear ** 2)) / 2;
+      const { trial, information } = ado.history.at(-1);
+      const limit = [1, 2, 3, 10].includes(trial) ? 0.5 : 0.05; // the steps are still wide, or wide again
+      assert.ok(
+        Math.abs(information - exact) < limit,
+        `trial ${trial}: ${information}, not ${exact}`,
+      );
+      seen.push(x);
+    }
   });
-});
 
 test("stopping at the first trial, from min_trials on, after which every sd is small enough", async () => {
   for (const [sd, min_trials] of [
@@ -251,9 +263,18 @@ test("saved.config and the same responses repeat a run", async () => {
   assert.equal(seeds.size, 2, "participants get the same designs");
 });
 
+test("the browser asks whether an author has changed their model file", async () => {
+  const { fetch } = globalThis;
+  const asked = [];
+  globalThis.fetch = async (url, { cache }) => (asked.push(cache), new Response(program()));
+  for (const model of ["my_model.stan", models.hyperbolic]) await start({ model });
+  globalThis.fetch = fetch;
+  assert.deepEqual(asked, ["no-cache", "default"]);
+});
+
 test("a simulated participant learns from the trials so far", async () => {
-  // Answers 1 after an odd number of trials.
-  const block = each("20 * (min(n - 1, answered) % 2) - 10");
+  // Answers 1 after an odd number of trials. Stan allows `jacobian +=` only in this block.
+  const block = "jacobian += 0;" + each("20 * (min(n - 1, answered) % 2) - 10");
   const ado = await start({ model: program({ data: "int answered;", block }) });
   const answer = ado.simulate({ a: 0, b: 0 });
   await ado.ready(true); // as preload() calls it in a simulated run
@@ -278,17 +299,14 @@ test("mistakes in the use of simulate()", async () => {
   ado.simulate({ a: 0 });
   await assert.rejects(ado.ready(true), /ado\.simulate\(\) needs a value .* missing data for b/);
   // Without a usable probability, the last of the responses would always be the answer.
-  for (const [a, sd] of [
-    [999, 1],
-    [0, 0],
+  for (const [a, sd, message] of [
+    [999, 1, /none of the `responses` to {"x":\d+} has a probability/],
+    [0, 0, /Scale parameter is 0, but must be positive/],
   ]) {
     const numbers = { ...number("normal_lpdf(y[n] | a + b * x[n], sd)"), parameters: "real<lower=0> sd;", priors: `${PRIORS} sd ~ std_normal();` }; // prettier-ignore
     const never = await start({ model: program(numbers), responses: RANGE });
     never.simulate({ a, b: 0, sd });
-    await assert.rejects(
-      never.ready(true),
-      /none of the `responses` to {"x":\d+} has a probability/,
-    );
+    await assert.rejects(never.ready(true), message);
   }
 });
 
@@ -401,18 +419,18 @@ refused(
 );
 
 const OTHER_ROWS = /log_lik\[n\] must depend only on row n/;
-refused("a predictor centered on the whole data set", OTHER_ROWS, {
-  block: each("a + b * (x[n] - mean(x))"),
-});
-refused("a predictor standardized on the whole data set", OTHER_ROWS, {
-  block: each("a + b * (x[n] - mean(x)) / sd(x)"),
-});
-refused("a predictor divided by its largest size", OTHER_ROWS, {
-  block: each("a + b * x[n] / max(abs(x))"),
-});
-refused("the previous response", OTHER_ROWS, {
-  block: each("a + b * x[n] + (n > 1 ? y[n - 1] : 0)"),
-});
+for (const x of [
+  [1, 2],
+  [1, 2, 3],
+  [-4, -3, -2, -1, 0, 1, 2, 3, 4],
+])
+  for (const [what, logit] of [
+    ["a predictor centered on the whole data set", "a + b * (x[n] - mean(x))"],
+    ["a predictor standardized on the whole data set", "a + b * (x[n] - mean(x)) / sd(x)"],
+    ["a predictor divided by its largest size", "a + b * x[n] / max(abs(x))"],
+    ["the previous response", "a + b * x[n] + (n > 1 ? y[n - 1] : 0)"],
+  ])
+    refused(`${what}, ${x.length} designs`, OTHER_ROWS, { block: each(logit) }, { designs: { x } });
 refused(
   "a change of design",
   OTHER_ROWS,
@@ -443,6 +461,18 @@ refused(
 );
 
 refused(
+  "a density for a list of responses",
+  /add up to more than 1.* needs a range/,
+  number("normal_lpdf(y[n] | a + b * x[n], 0.3)"),
+  { responses: [-1, -0.5, 0, 0.5, 1] },
+);
+refused(
+  "`steps` that are much larger than the noise",
+  /add up to more than 1.* use more `steps`/,
+  number("normal_lpdf(y[n] | x[n] + 0.09 + 0.001 * (a + b), 0.01)"),
+  { responses: RANGE },
+);
+refused(
   "a density that ignores the sign, and so counts for two responses",
   TOO_LARGE,
   number("normal_lpdf(abs(y[n]) | 4 + a, exp(0.1 * b))"),
@@ -471,6 +501,9 @@ refused("a missing semicolon", /^error: Syntax error: Ill-formed/, {
 });
 refused("no log_lik", /must report log_lik/, {}, { model: program().replaceAll("log_lik", "ll") });
 refused("a parameter without a prior", /b has no finite prior/, { priors: "a ~ std_normal();" });
+refused("a derived number that exceeds its limit", /a has no .* number in `generated quantities`/, {
+  after: "real<upper=2> c = a;",
+});
 refused("a parameter for every trial", /number of parameters must not depend/, {
   parameters: "vector[N] z;",
   priors: PRIORS + "z ~ std_normal();",

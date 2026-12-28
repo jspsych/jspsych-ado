@@ -191,6 +191,20 @@ export async function ended_early() {
   }
 }
 
+/** The author ends the wait for the model and goes on without it: if it then fails, no later trial is ended. */
+export async function given_up() {
+  const jsPsych = initJsPsych();
+  const ado = make(jsPsych, { model: "nope.stan" });
+  const failure = ado.ready().catch((error) => error.message);
+  const func = (done) => failure.then((message) => setTimeout(done, 50, message));
+  await jsPsych.run([
+    { ...ado.preload(), on_load: () => jsPsych.finishTrial() },
+    { type: jsPsychCallFunction, async: true, func },
+  ]);
+  says(jsPsych.data.get().values().at(-1).value, /nope\.stan could not be loaded/);
+  same(screen(), "");
+}
+
 /** A mistake in the model is on the screen, in the compiler's own words, and in the data. */
 export async function model_errors() {
   const code = await (await fetch(models.hyperbolic)).text();
@@ -247,7 +261,8 @@ export async function failed_fits() {
     choices(jsPsych).map((row) => Boolean(row.ado_error)),
     [true, false, true, false, false, false],
   );
-  same(limits, [300, 30, 300, 30, 300, 30, 30]); // a timeout ends the workers, and the next ones load the engine again
+  // Before each fit, 300 s to load the engine again: a timeout ends the workers.
+  same(limits, [300, 300, ...answers.flatMap(() => [300, 30])]);
   const sd = ado.history.map((trial) => trial.estimate.k.sd);
   same([sd[1] === sd[0], sd[2] === sd[1], sd[3] === sd[2]], [false, true, false]);
 }

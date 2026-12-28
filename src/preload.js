@@ -14,12 +14,14 @@ export function makePreloadPlugin(
     static info = { name: "ado-preload", version: VERSION, parameters: {}, data: {} };
     // Returns a promise instead of calling finishTrial(), which could end a later trial if this one was cut short.
     async trial(display, trial, on_load, simulated) {
+      const running = jsPsych.getCurrentTrial();
       display.innerHTML = message;
       on_load();
       try {
         await ready(simulated);
       } catch (error) {
         console.error(error);
+        if (jsPsych.getCurrentTrial() !== running) return; // the author did not wait any longer
         const title = "The experiment could not be prepared. Please reload the page to try again.";
         jsPsych.abortExperiment(failure(title, error), { ado_error: error.message });
       }

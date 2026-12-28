@@ -3,6 +3,9 @@ import { createRuntime } from "../core/stanli/index.js";
 
 const engine = createRuntime({ maxWorkers: 2 }); // starts no worker before the first compile()
 
+/** Load the engine; again if a fit took too long, because that ends the workers, which all procedures share. */
+export const load = () => engine.preload({ signal: AbortSignal.timeout(300000) });
+
 /**
  * Compile Stan source; resolves to run(data, questions, sampler) -> one fit per chain. `questions` is a list of data for
  * the same program: fit.predicted[i].values holds its log_lik at every posterior draw, one draw after another, and with
@@ -40,5 +43,6 @@ export function withKnownParameters(code) {
   return `functions {${block("functions")}}
 data {${block("data")}${block("parameters")}}
 transformed data {${block("transformed data")}}
-generated quantities {${block("transformed parameters")}${block("generated quantities")}}`;
+transformed parameters {${block("transformed parameters")}}
+generated quantities {${block("generated quantities")}}`;
 }

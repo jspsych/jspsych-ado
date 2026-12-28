@@ -20,6 +20,7 @@ needed. Do this at most two days before the first release, because an unused con
 2. In [`CHANGELOG.md`](CHANGELOG.md), put the version and today's date in the heading, and add its link at the
    end of the file.
 3. Run `npm run check`, commit, and `git tag vX.Y.Z`.
-4. `git push origin main vX.Y.Z`, then watch **Actions**. If a check fails, nothing is published.
+4. `git push origin main && git push origin vX.Y.Z`, then watch **Actions**. If a check fails, nothing is published.
+   Pushed together, the tag would start a release even if `main` is refused.
 
 Before 1.0, a new minor version may contain breaking changes; a new patch version does not.

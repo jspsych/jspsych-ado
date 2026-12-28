@@ -26,7 +26,7 @@ If you have an idea for a new feature, such as a new model, option, or demo:
 ### Pull Requests (PRs)
 
 1. **Fork** the repository and create your branch from `main`.
-2. **Install dependencies**: Run `npm install`.
+2. **Install dependencies**: Run `npm install`. On Windows, clone the repository in WSL and work there.
 3. **Implement changes**: Ensure your code follows the existing style.
 4. **Add tests**: If you add or change behavior, add or update the relevant tests.
 5. **Run the checks**: `npm run check` runs everything that a pull request and a release must pass. It takes a minute or two, and loads jsPsych from a CDN.

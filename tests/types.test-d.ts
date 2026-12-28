@@ -19,9 +19,14 @@ const next: Promise<{ r_ss: number } | undefined> = trial.on_finish({ response: 
 const k: number | undefined = ado.estimate()?.k.mean;
 
 // The other options, designs as a list, and a property that is not a number.
+interface Picture {
+  size: number;
+  image: string;
+}
+const list: Picture[] = [{ size: 1, image: "a.png" }];
 const pictures = createADO(jsPsych, {
   model: models.weber_dots,
-  designs: [{ size: 1, image: "a.png" }],
+  designs: list,
   responses: { min: 0, max: 5 },
   data: { prior: [0, 1] },
   stop: { trials: 40, sd: { w: 0.1 }, min_trials: 15 },
@@ -31,6 +36,8 @@ const pictures = createADO(jsPsych, {
   label: "pictures",
 });
 const image: string = pictures.design.image;
+const grid: Record<string, number[]> = { x: [1, 2] }; // as one that is built in a loop
+const x: number = createADO(jsPsych, { model: "", designs: grid, stop: { trials: 4 } }).design.x;
 
 // Next to one of jsPsych's own procedures.
 const staircase = jsPsych.adaptive.createStaircase({ start_level: 1 });

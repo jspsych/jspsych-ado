@@ -2,7 +2,7 @@
 import { checkConfig } from "./config.js";
 import { focus, responseGrid, scoreDesigns, summarize } from "./information.js";
 import { VERSION, failure, makePreloadPlugin } from "./preload.js";
-import { compile, withKnownParameters } from "./stan.js";
+import { compile, load, withKnownParameters } from "./stan.js";
 
 /** The built-in models: addresses of the .stan files in this package. */
 export const models = {
@@ -56,17 +56,19 @@ export function createADO(jsPsych, config) {
   /** Fit the trials so far, and ask the program about every response to every design. */
   async function refit(trials) {
     const rows = answeredRows(trials);
+    // Not if the model learns: then an answer can move the predictions far away from where the last fit expected them.
+    const learns = /\banswered\b/.test(settings.model);
     const grids = designs.map((_, d) =>
-      isList || !scores ? responses : focus(scores[d], settings.responses),
+      isList || learns || !scores ? responses : focus(scores[d], settings.responses),
     );
     const questions = [
       ...rows,
       ...designs.flatMap((design, d) => grids[d].values.map((y) => [design, y])),
     ];
+    await load();
     const fits = await run(stanData(rows, rows.length), [stanData(questions, rows.length)], {
       ...(trials.length ? { ...sampler, seed } : FIRST_FIT),
-      // The first fit includes the download of the engine. A timeout ends the workers, so the next one loads it again.
-      signal: AbortSignal.timeout(trials.length && !history.at(-1)?.error ? 30000 : 300000),
+      signal: AbortSignal.timeout(trials.length ? 30000 : 300000),
     });
     const [{ names, nParameters, predicted }] = fits;
     // Every parameter, and every other single number that the program computes.
@@ -113,7 +115,7 @@ export function createADO(jsPsych, config) {
       .find((name) => !(estimates[name].sd < 1e12)); // a flat prior gives draws around 1e16
     if (wild)
       throw new Error(
-        `${wild} has no finite prior. Does every parameter have a prior, and one that rules out absurd values?`,
+        `${wild} has no finite prior. Does every parameter have a prior, and one that rules out absurd values? Or does a number in \`generated quantities\` exceed its limits?`,
       );
     const unknown = Object.keys(stop.sd ?? {}).find((name) => !(name in estimates));
     if (unknown)
@@ -143,9 +145,11 @@ export function createADO(jsPsych, config) {
       );
 
     // Not the first or last design: x / max(abs(x)) looks right there.
-    const [a, b] = [1 / 3, 2 / 3].map((x) => example(0)[Math.floor(x * designs.length)]);
-    const three = [a, b, a - (a % K) + ((b + 1) % K)]; // the third: the design of `a`, with another response than b's
-    const asked = [0, 2, 3].map((answered) => [three, answered]);
+    const [a, other] = [1 / 3, 2 / 3].map((x) => example(0)[Math.floor(x * designs.length)]);
+    const c = a - (a % K) + ((a + 1) % K); // the design of `a`, with the next response
+    // Among all questions, the response of `c` always follows that of `a`. If `b` had it too, y[n - 1] would look right.
+    const b = other % K === c % K ? other - (other % K) + (a % K) : other;
+    const asked = [[[a], 0], [[b], 0], ...[0, 2, 3].map((answered) => [[a, b, c], answered])];
     for (let round = 0; round < 8; round++) {
       // Fewer designs until enough draws find all of these responses plausible. In random order, so that no condition is
       // always left out.
@@ -164,22 +168,22 @@ export function createADO(jsPsych, config) {
     });
     const how = { ...FIRST_FIT, chains: 1, density: true };
     const [{ predicted }] = await run(stanData([], 0), lists, how);
-    const [alone, possible, answered, ...trials] = predicted;
+    const at = (i, s, n) => predicted[i].values[s * predicted[i].count + n]; // row n in the answer to asked[i]
 
     // A trial's log_lik must be the same by itself as among all others, also after a trial of another design, and the same
     // once it is answered as when it was only possible.
-    const wrong = (s) =>
-      three.some((q, i) => differ(alone.values[3 * s + i], values[s * count + q])) ||
-      differ(answered.values[3 * s + 2], possible.values[3 * s + 2]);
+    const alone = (i, s) =>
+      asked[i][0].every((q, n) => !differ(at(i, s, n), values[s * count + q]));
+    const wrong = (s) => ![0, 1, 2].every((i) => alone(i, s)) || differ(at(4, s, 2), at(3, s, 2));
     if (often(draws, wrong)) throw new Error(OTHER_ROWS);
 
     if (scored.some(({ total }) => total > (isList ? 1.001 : 1.5)))
       throw new Error(
-        "The probabilities of all responses to one design add up to more than 1. log_lik[n] must be the logarithm of the probability (or probability density) of y[n], as bernoulli_lpmf and normal_lpdf give it.",
+        `The probabilities of all responses to one design add up to more than 1. log_lik[n] must be the logarithm of the probability (or probability density) of y[n], as bernoulli_lpmf and normal_lpdf give it. ${isList ? "A density also needs a range, `responses: { min, max }`." : "If it is, use more `steps`: one of them is much larger than the noise."}`,
       );
 
     // Trials must change the model's log density by exactly the sum of their log_lik, but Stan may leave out constants.
-    for (const { count: size, values: logLik, lp } of trials) {
+    for (const { count: size, values: logLik, lp } of predicted.slice(5)) {
       const own = (s) => logLik.subarray(s * size, (s + 1) * size);
       const gaps = Float64Array.from(
         draws.filter((s) => own(s).every((x) => x > tiny)),
@@ -437,7 +441,10 @@ function uniform(seed, trial) {
 }
 
 async function fetchText(url) {
-  const reply = await fetch(url, { signal: AbortSignal.timeout(300000) }).catch(() => null);
+  // Many servers let the browser keep a file for an hour: the author's changes would have no effect. The address of a
+  // built-in model has the version in it.
+  const cache = Object.values(models).includes(url) ? "default" : "no-cache";
+  const reply = await fetch(url, { cache, signal: AbortSignal.timeout(300000) }).catch(() => null);
   if (reply?.ok) return reply.text();
   const why = reply
     ? `error ${reply.status}`

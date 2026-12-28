@@ -5,7 +5,8 @@ import type { JsPsych } from "jspsych";
 export declare const models: Record<"hyperbolic" | "weber_dots" | "magnitude_estimation", string>;
 
 /** One design. Numbers, true/false and lists of numbers go to the Stan program; text is only carried along. */
-export type Design = Record<string, unknown>;
+// `any`: otherwise it could not be an interface. `never`: otherwise a dictionary of lists would count as a list of designs.
+export type Design = { [name: string]: any; [Symbol.iterator]?: never };
 
 export interface Estimate {
   mean: number;
@@ -21,7 +22,7 @@ export interface ADOConfig<D extends Design = Design> {
   designs: { [K in keyof D]: D[K] | readonly D[K][] } | readonly D[];
   /**
    * The values that `y` can take; [0, 1] if omitted. A range is divided into `steps` (100) parts; after the first
-   * trials, only the part of it where responses are expected.
+   * trials, only the part of it where responses are expected, unless the model learns (it uses `answered`).
    */
   responses?: readonly number[] | { min: number; max: number; steps?: number };
   /** The largest number of trials. With `sd`, stop earlier: when every listed parameter is known this precisely. */
@@ -29,7 +30,7 @@ export interface ADOConfig<D extends Design = Design> {
     | { trials: number; sd?: undefined }
     | { trials: number; sd: Record<string, number>; min_trials: number };
   /** Further data for the Stan program, such as constants or the parameters of priors. */
-  data?: Record<string, unknown>;
+  data?: Record<string, any>;
   sampler?: { chains?: number; warmup?: number; samples?: number };
   strategy?: "ado" | "random";
   seed?: number;
@@ -75,8 +76,8 @@ export interface ADO<D extends Design = Design> {
    * `y` into the data that the trial records; { response: y } if omitted.
    */
   simulate(
-    parameters: Record<string, unknown>,
-    respond?: (y: number) => Record<string, unknown>,
+    parameters: Record<string, any>,
+    respond?: (y: number) => Record<string, any>,
   ): () => { data?: Record<string, unknown> };
   /** Everything needed to repeat the run: createADO(jsPsych, saved.config), then the same responses. */
   toJSON(): Pick<ADO<D>, "procedure" | "done" | "stop_reason" | "trial_count" | "history"> & {

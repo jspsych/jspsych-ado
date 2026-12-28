@@ -73,17 +73,17 @@ Save this as `study.html` and open it in a browser.
 
 ## `createADO(jsPsych, config)`
 
-| Option      | Default                                    |                                                                                                                                                                                                               |
-| ----------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `model`     | _required_                                 | Stan code, or the address of a `.stan` file: `models` has the built-in ones, and `"my_model.stan"` is a file next to your page (which a page opened by double-clicking cannot read).                          |
-| `designs`   | _required_                                 | `{ name: values, ... }` for every combination or, if values belong together, a list: `[{ size: 20, image: "a.png" }, ...]`. Numbers go to the model; text is only carried along. More designs, fewer repeats. |
-| `stop`      | _required_                                 | `{ trials: 40 }`, or also earlier, [when the estimates are precise](#recipes).                                                                                                                                |
-| `responses` | `[0, 1]`                                   | The values that the response, `y` in Stan, can take: a list, or a range `{ min, max, steps: 100 }` for any number.                                                                                            |
-| `data`      |                                            | More data for the Stan program, such as the parameters of its priors.                                                                                                                                         |
-| `strategy`  | `"ado"`                                    | `"random"` picks designs at random, as a comparison condition.                                                                                                                                                |
-| `sampler`   | `{ chains: 2, warmup: 500, samples: 500 }` | How Stan samples. The warmup must be at least 150.                                                                                                                                                            |
-| `seed`      | random                                     | The same seed and responses give the same designs.                                                                                                                                                            |
-| `label`     |                                            | A name for this procedure in the data.                                                                                                                                                                        |
+| Option      | Default                                    |                                                                                                                                                                                                                                                            |
+| ----------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `model`     | _required_                                 | Stan code, or the address of a `.stan` file: `models` has the built-in ones, and `"my_model.stan"` is a file next to your page (which a page opened by double-clicking cannot read).                                                                       |
+| `designs`   | _required_                                 | `{ name: values, ... }` for every combination or, if values belong together, a list: `[{ size: 20, image: "a.png" }, ...]`. Numbers, and lists of numbers that are equally long, go to the model; text is only carried along. More designs, fewer repeats. |
+| `stop`      | _required_                                 | `{ trials: 40 }`, or also earlier, [when the estimates are precise](#recipes).                                                                                                                                                                             |
+| `responses` | `[0, 1]`                                   | The values that the response, `y` in Stan, can take: a list, or a range `{ min, max, steps: 100 }` for any number.                                                                                                                                         |
+| `data`      |                                            | More data for the Stan program, such as the parameters of its priors.                                                                                                                                                                                      |
+| `strategy`  | `"ado"`                                    | `"random"` picks designs at random, as a comparison condition.                                                                                                                                                                                             |
+| `sampler`   | `{ chains: 2, warmup: 500, samples: 500 }` | How Stan samples. The warmup must be at least 150.                                                                                                                                                                                                         |
+| `seed`      | random                                     | The same seed and responses give the same designs.                                                                                                                                                                                                         |
+| `label`     |                                            | A name for this procedure in the data.                                                                                                                                                                                                                     |
 
 | Member                          |                                                                                                                                                                                                                                                                                                                |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -153,7 +153,7 @@ After each response the program is fitted to the trials so far. Then it gives th
 - Give every response some probability, for example with a lapse rate. After a response that the model calls impossible (`negative_infinity()`), the fit fails.
 - A program with the likelihood in `model` (`y ~ ...`) and `log_lik` in `generated quantities` works too. `ado.preload()` checks that the two agree.
 - Read the browser's console while you try the study. The Stan compiler's warnings are there, for example that `1 / 3` is 0.
-- Every parameter, and every other single number that the program computes, appears in `estimate()` and in the data. The elements of a vector are called `cut.1`, `cut.2`, ..., also in `stop.sd`.
+- Every parameter, and every other single number that the program computes, appears in `estimate()` and in the data. The elements of a vector are called `cut.1`, `cut.2`, ..., also in `stop.sd`. Give the numbers in `generated quantities` no limits (`real x`, not `real<upper=100> x`): if a single draw exceeds one, all estimates of that trial are missing.
 
 | Response                          | `responses`             | `y` in Stan                                                                                         | `ado.update()`                                                     |
 | --------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -180,7 +180,7 @@ A time limit removes the slowest reaction times and so biases the estimates. Set
 stop: { trials: 40, sd: { log_k: 0.1, tau: 0.1 }, min_trials: 15 },
 ```
 
-This stops after 40 trials, or from the 15th on as soon as the posterior standard deviation of every listed parameter is below its limit. List the one for consistency (`tau`) too. Without it, a few answers that happen to agree end the session of an inconsistent participant early, with an estimate that looks precise and is wrong. The standard deviations are estimates themselves, so set limits 10 to 20% below what you need.
+This stops after 40 trials, or from the 15th on as soon as the posterior standard deviation of every listed parameter is below its limit. List the one for consistency (`tau`) too. Without it, a few answers that happen to agree end the session of an inconsistent participant early, with an estimate that looks precise and is wrong. The standard deviations are estimates themselves, so set limits 10 to 20% below what you need. In the quick start, few participants reach the limits above before the 40th trial, so try yours with simulated participants.
 
 **Correct or incorrect.** Compute the right key from the design, before `update()` changes it:
 
@@ -227,6 +227,8 @@ const again = createADO(jsPsych, saved.config);
 await again.ready();
 for (const { response } of saved.history) await again.update(response);
 ```
+
+To continue a run in a second session, do this before `jsPsych.run()`, not during the experiment.
 
 ## Browsers and hosting
 
