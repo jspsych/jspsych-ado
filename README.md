@@ -234,7 +234,7 @@ To continue a run in a second session, do this before `jsPsych.run()`, not durin
 ## Browsers and hosting
 
 - Chrome 103, Firefox 100 and Safari 16.4 or later, with jsPsych 8.4 or later.
-- The first visit loads 3 MB (5.6 MB in a private window of Safari), or 10 MB from a server that does not compress files. With 3 MB, the model is ready after about 3 seconds at 25 Mbit/s, 5 at 9 Mbit/s and 18 at 1.6 Mbit/s. Later visits take less than one, if the server allows caching. JATOS sends about 15 MB at every visit, so load the package from a CDN there.
+- The first visit loads 3 MB (5.4 MB in a private window of Safari), or 9.5 MB from a server that does not compress files. With 3 MB, the model is ready after about 3 seconds at 25 Mbit/s, 5 at 9 Mbit/s and 18 at 1.6 Mbit/s. Later visits take less than one, if the server allows caching. JATOS sends about 14 MB at every visit, so load the package from a CDN there.
 - `update()` adds to the gap between trials: on a laptop 0.02 to 0.1 seconds for up to 500 designs with two responses. Time and memory grow with the number of designs times the number of responses, and a range counts as its `steps`: 100 designs with a range take 0.15 to 0.35 seconds, and 500 take 0.6 seconds and 1.6 GB of memory.
 - Keep the full address of `src/index.js`, with the version, when you load the package from a CDN.
 - An ordinary `<script>` cannot contain `import` statements. There, write `import("https://unpkg.com/jspsych-ado@0.4.0/src/index.js").then(({ createADO, models }) => { ... })` around the experiment.

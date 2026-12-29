@@ -50,9 +50,9 @@
     "jspsych": ">=8.4"
   },
   "devDependencies": {
-    "@seantalts/stanli": "0.45.0",
-    "jspsych": "^8.5.0",
+    "@seantalts/stanli": "0.46.0",
     "husky": "^9.1.7",
+    "jspsych": "^8.5.0",
     "lint-staged": "^17.7.1",
     "prettier": "^3.10.3",
     "puppeteer": "^26.3.0",

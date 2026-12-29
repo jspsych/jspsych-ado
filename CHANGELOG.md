@@ -18,7 +18,7 @@ affected.
 - `createADO()` returns an adaptive procedure with the members jsPsych's own staircases have (`level`, `done`,
   `update()`, ...), so the experiment is an ordinary jsPsych timeline with a `loop_function`. It needs jsPsych 8.4 or
   later.
-- A participant's first visit loads 3 MB, or 5.6 MB in a private window of Safari (0.4 MB before), and needs Chrome 103, Firefox 100 or Safari 16.4, or later.
+- A participant's first visit loads 3 MB, or 5.4 MB in a private window of Safari (0.4 MB before), and needs Chrome 103, Firefox 100 or Safari 16.4, or later.
 
 ```diff
  import { initJsPsych } from "jspsych";

@@ -58,6 +58,28 @@ test("after a run that failed, the engine is loaded again before the next one", 
   await assert.rejects(run({}, null, { chains: 1, warmup: 0, samples: 1 }), /missing data/);
 });
 
+// stanli 0.45.0 stopped at some of these sizes: "memory access out of bounds".
+test("an average over 40 points that is filled in a loop, for 50 to 61 responses", async () => {
+  const run = await compile(`
+    data { int N; vector[N] x; array[N] int y; int M; vector[M] z; }
+    parameters { real a; real b; real<lower=0> c; }
+    transformed parameters {
+      vector[N] log_lik;
+      for (n in 1:N) {
+        vector[M] l;
+        for (m in 1:M) l[m] = bernoulli_logit_lpmf(y[n] | a + (b + c * z[m]) * x[n]);
+        log_lik[n] = log_sum_exp(l) - log(M);
+      }
+    }
+    model { a ~ std_normal(); b ~ std_normal(); c ~ std_normal(); target += sum(log_lik); }`);
+  const list = (length, value) => Array.from({ length }, (_, i) => value(i));
+  const x = (i) => (i % 21) / 5 - 2;
+  const data = (N) => ({ N, x: list(N, x), y: list(N, (i) => i % 2), M: 40, z: list(40, x) });
+  const sizes = list(12, (i) => data(50 + i));
+  const [{ predicted }] = await run(data(0), sizes, { chains: 1, warmup: 150, samples: 1 });
+  assert.ok(predicted.every(({ values }) => values.every((value) => value < 0)));
+});
+
 for (const [file, { truth, trials, posterior, predictions }] of Object.entries(reference)) {
   const code = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
   const variables = Object.keys(trials[0].design);
