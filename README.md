@@ -221,7 +221,7 @@ const mixed = {
 
 One of the two can be a staircase of jsPsych, which takes only `true` or `false`, also when nobody responded. To simulate, write `const a = small.simulate(...), b = large.simulate(...)` and `simulation_options: () => (tracks.current === small ? a : b)`.
 
-**Save the whole run** in one row with `{ type: jsPsychCallFunction, func: () => ado.toJSON() }`. This repeats it later, with the same designs and estimates unless a fit failed:
+**Save the whole run** in one row with `{ type: jsPsychCallFunction, func: () => ado.toJSON() }`. With the same version of the package, this repeats it in any browser, with the same designs and estimates unless a fit failed:
 
 ```js
 const again = createADO(jsPsych, saved.config);

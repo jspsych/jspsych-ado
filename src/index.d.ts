@@ -79,7 +79,7 @@ export interface ADO<D extends Design = Design> {
     parameters: Record<string, any>,
     respond?: (y: number) => Record<string, any>,
   ): () => { data?: Record<string, unknown> };
-  /** Everything needed to repeat the run: createADO(jsPsych, saved.config), then the same responses. */
+  /** To repeat the run with the same `version`: createADO(jsPsych, saved.config), then the same responses. */
   toJSON(): Pick<ADO<D>, "procedure" | "done" | "stop_reason" | "trial_count" | "history"> & {
     version: string;
     label: string | null;

@@ -92,7 +92,8 @@ export function createADO(jsPsych, config) {
     // The best design is often the one just shown, or the same two take turns. So pick one with at least 90% of the most
     // information, or, if fewer than three have that much, one of the best three (but never with less than half).
     const [best, , third = 0] = scores.map((s) => s.information).sort((a, b) => b - a);
-    const enough = Math.min(0.9 * best, Math.max(0.5 * best, third));
+    // 1e-9: exp() and log() differ between browsers in the last digit, and this must not decide between equal designs.
+    const enough = Math.min(0.9 * best, Math.max(0.5 * best, third)) - 1e-9;
     const good = scores.filter((s) => settings.strategy === "random" || s.information >= enough);
     const others = good.filter((s) => s.design !== next?.design);
     const from = others.length > 1 ? others : good;

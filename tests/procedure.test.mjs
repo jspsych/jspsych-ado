@@ -296,6 +296,23 @@ test("saved.config and the same responses repeat a run", async () => {
   assert.equal(seeds.size, 2, "participants get the same designs");
 });
 
+test("another browser repeats a run, although its exp() and log() differ in the last digit", async (t) => {
+  const model = program({ block: each("exp(b) * x[n]") }); // x and -x teach the same
+  const run = async () =>
+    (await finished({ model, designs: { x: [-4, -2, -1, 1, 2, 4] } })).history;
+  const first = await run();
+  for (const name of ["exp", "log"]) {
+    const right = Math[name];
+    t.mock.method(Math, name, (x) => right(x) * (1 + 2e-16 * Math.sin(1e6 * x)));
+  }
+  const again = await run();
+  assert.notDeepEqual(again, first, "neither was used");
+  assert.deepEqual(
+    again.map(({ design }) => design.x),
+    first.map(({ design }) => design.x),
+  );
+});
+
 test("the browser asks whether an author has changed their model file", async (t) => {
   const { mock } = t.mock.method(globalThis, "fetch", async () => new Response(program()));
   for (const model of ["my_model.stan", models.hyperbolic]) await start({ model });
