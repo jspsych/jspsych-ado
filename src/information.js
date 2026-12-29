@@ -66,11 +66,7 @@ export function scoreDesigns(chains, first, designs, grids) {
   return sums.map(({ used, total, own, mean }, d) => ({
     design: designs[d],
     grid: grids[d],
-    information:
-      Math.max(
-        0,
-        mean.reduce((sum, x) => sum - xlogx(x / used), own / used),
-      ) || 0, // || 0: all failed
+    information: Math.max(0, -mean.reduce((sum, x) => sum + xlogx(x / used), -own / used)) || 0, // || 0: all failed
     chances: mean.subarray(0, K),
     outside: mean[K] / used,
     failed: 1 - used / draws,
@@ -85,15 +81,11 @@ const moments = (x) => {
 
 /** Mean and sd over all chains, and split R-hat: near 1 when the chains (and their halves) agree. */
 export function summarize(chains) {
-  const all = moments(chains.flatMap((x) => Array.from(x)));
+  const { mean, variance } = moments(chains.flatMap((x) => Array.from(x)));
   const halves = chains
     .flatMap((x) => [x.subarray(0, x.length >> 1), x.subarray(x.length >> 1)])
     .map(moments);
   const within = moments(halves.map((h) => h.variance)).mean;
   const between = moments(halves.map((h) => h.mean)).variance;
-  return {
-    mean: all.mean,
-    sd: Math.sqrt(all.variance),
-    rhat: Math.sqrt(1 + between / within) || 1,
-  }; // || 1: a constant
+  return { mean, sd: Math.sqrt(variance), rhat: Math.sqrt(1 + between / within) || 1 }; // || 1: a constant
 }

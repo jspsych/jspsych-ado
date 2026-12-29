@@ -57,23 +57,17 @@ export function createADO(jsPsych, config) {
     const grids = designs.map((_, d) =>
       isList || learns || !scores ? responses : focus(scores[d], settings.responses),
     );
-    const questions = [
-      ...rows,
-      ...designs.flatMap((design, d) => grids[d].values.map((y) => [design, y])),
-    ];
+    const possible = designs.flatMap((design, d) => grids[d].values.map((y) => [design, y]));
+    const questions = [...rows, ...possible];
     const how = trials.length ? { ...sampler, seed } : FIRST_FIT;
     const fits = await run(stanData(rows, rows.length), [stanData(questions, rows.length)], how);
-    const [{ names, nParameters, predicted }] = fits;
-    if (predicted[0].count !== questions.length)
+    const [{ names, nParameters }] = fits;
+    const chains = fits.map((fit) => fit.predicted[0]);
+    if (chains[0].count !== questions.length)
       throw new Error(
         "The Stan program must report log_lik, a vector with the log probability of each of the N responses.",
       );
-    scores = scoreDesigns(
-      fits.map((fit) => fit.predicted[0]),
-      rows.length,
-      designs,
-      grids,
-    );
+    scores = scoreDesigns(chains, rows.length, designs, grids);
     // Every parameter, and every other single number that the program computes.
     const reported = names.filter((name, i) => i < nParameters || !name.includes("."));
     estimate = Object.fromEntries(
@@ -83,7 +77,7 @@ export function createADO(jsPsych, config) {
     if (!trials.length) await checkModel(fits[0], questions);
     if (trials.length < stop.trials && scores.some(({ failed }) => failed > 0.05))
       console.warn(
-        `jspsych-ado: log_lik is not a number for some parameter values. The next fits may leave them out, so the estimates can be wrong. ${whyNaN(predicted[0].reason)}`,
+        `jspsych-ado: log_lik is not a number for some parameter values. The next fits may leave them out, so the estimates can be wrong. ${whyNaN(chains[0].reason)}`,
       );
   }
 
@@ -349,10 +343,8 @@ export function createADO(jsPsych, config) {
     // variables of an earlier round in Safari (https://github.com/oven-sh/WebKit/pull/657). The seed is that of `prior`,
     // so the draws are the same.
     const asked = rounds.flat();
-    const lists = asked.map(([trials, answered]) => {
-      const rows = trials.map((q) => questions[q]);
-      return stanData(rows, answered);
-    });
+    const rowsOf = (trials) => trials.map((q) => questions[q]);
+    const lists = asked.map(([trials, answered]) => stanData(rowsOf(trials), answered));
     const how = { ...FIRST_FIT, chains: 1, density: true };
     const [{ predicted }] = await run(stanData([], 0), lists, how);
     asked.forEach((list, i) => list.push(predicted[i]));
@@ -378,7 +370,7 @@ export function createADO(jsPsych, config) {
         const [trials, answered, { reason }] = list;
         if (able.length > draws.length / 10 && able.every((s) => Number.isNaN(last(list, s))))
           throw new Error(
-            `log_lik is not a number if N is ${trials.length} and the answered trials are ${JSON.stringify(trials.slice(0, answered).map((q) => questions[q]))}. ${whyNaN(reason)}`,
+            `log_lik is not a number if N is ${trials.length} and the answered trials are ${JSON.stringify(rowsOf(trials.slice(0, answered)))}. ${whyNaN(reason)}`,
           );
         able = able.filter((s) => last(list, s) > tiny);
       }

@@ -47,11 +47,8 @@ export const plain = (code) =>
 
 /** The same program with its parameters moved to data, so that it can be evaluated at known values. */
 export function withKnownParameters(code) {
-  const header =
-    /\b(functions|(?:transformed\s+)?(?:data|parameters)|model|generated\s+quantities)\s*\{/;
-  const parts = plain(code)
-    .split(header)
-    .map((part) => part.replace(/\s+/g, " "));
+  const start = /\b(functions|(?:transformed )?(?:data|parameters)|model|generated quantities) ?\{/;
+  const parts = plain(code).replace(/\s+/g, " ").split(start);
   const block = (name) => /.*(?=})/.exec(parts[parts.indexOf(name) + 1])?.[0] ?? "";
   return `functions {${block("functions")}}
 data {${block("data")}${block("parameters")}}

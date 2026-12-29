@@ -18,15 +18,13 @@ export function checkConfig(jsPsych, config) {
     if (!ok) throw new Error(`createADO: ${message}`);
   };
   const only = (path, object) => {
+    const known = OPTIONS[path];
     need(
       object && typeof object === "object",
-      `\`${path.slice(0, -1)}\` must be an object, such as { ${OPTIONS[path][0]}: ... }.`,
+      `\`${path.slice(0, -1)}\` must be an object, such as { ${known[0]}: ... }.`,
     );
     for (const name of Object.keys(object))
-      need(
-        OPTIONS[path].includes(name),
-        `there is no option ${path}${name}; use ${OPTIONS[path].join(", ")}.`,
-      );
+      need(known.includes(name), `there is no option ${path}${name}; use ${known.join(", ")}.`);
   };
   need(jsPsych?.version, "the first argument must be what initJsPsych() returned.");
   need(jsPsych.adaptive, `this needs jsPsych 8.4 or later; the page has ${jsPsych.version()}.`);
