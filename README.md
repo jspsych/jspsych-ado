@@ -20,7 +20,7 @@
 
 In a [jsPsych](https://www.jspsych.org) experiment with ADO, each trial shows one of the designs that are expected to teach you the most about this participant. A design is what you vary from trial to trial, such as two amounts and a delay.
 
-You write the model in [Stan](https://mc-stan.org). The participant's browser compiles it, fits it after every response, and picks the next design. There is no server and nothing to build.
+You write the model in [Stan](https://mc-stan.org). The participant's browser compiles it, fits it after every response, and picks the next design. There is no server and nothing to build. Try [a demo](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/).
 
 ## Quick start
 
@@ -117,7 +117,7 @@ If a fit fails or takes more than 30 seconds, the trial teaches nothing and the 
 | `weber_dots`           | `n_blue`, `n_yellow`                              | 1 = correct                                                                                         | `w`                  |
 | `magnitude_estimation` | `s`                                               | the logarithm of the estimate, which must be above 0; for example `responses: { min: -5, max: 14 }` | `loga`, `b`, `sigma` |
 
-The priors are part of the model: check that they suit your units and participants, or copy [the file](src/models/) and change them. For example, `tau` in `hyperbolic`, the consistency, is per unit of money, and its prior suits amounts up to about 100. With larger ones, divide the amounts by 100 for the model, or lower that prior.
+The priors are part of the model: check that they suit your units and participants, or copy [the file](https://github.com/jspsych/jspsych-ado/tree/main/src/models) and change them. For example, `tau` in `hyperbolic`, the consistency, is per unit of money, and its prior suits amounts up to about 100. With larger ones, divide the amounts by 100 for the model, or lower that prior.
 
 ## Writing a model
 
@@ -181,7 +181,7 @@ A time limit removes the slowest reaction times and so biases the estimates. Set
 stop: { trials: 40, sd: { log_k: 0.1, tau: 0.1 }, min_trials: 15 },
 ```
 
-This stops after 40 trials, or from the 15th on as soon as the posterior standard deviation of every listed parameter is below its limit. List the one for consistency (`tau`) too. Without it, a few answers that happen to agree end the session of an inconsistent participant early, with an estimate that looks precise and is wrong. The standard deviations are estimates themselves, so set limits 10 to 20% below what you need. In the quick start, few participants reach the limits above before the 40th trial, so try yours with simulated participants.
+This stops after 40 trials, or from the 15th on as soon as the posterior standard deviation of every listed parameter is below its limit. List the one for consistency (`tau`) too. Without it, a few answers that happen to agree can end the session of an inconsistent participant early, with an estimate that looks precise and is wrong. The standard deviations are estimates themselves, so set limits 10 to 20% below what you need. In the quick start, few participants reach the limits above before the 40th trial, so try yours with simulated participants.
 
 **Correct or incorrect.** Compute the right key from the design, before `update()` changes it:
 
