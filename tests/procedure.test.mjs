@@ -230,7 +230,7 @@ test("answers that the model hardly expected still count", async () => {
   const always = { model: program({ block: each("x[n] == 0 && b > 1.5 ? log(-b) : b * x[n]") }) };
   for (const [options, response, warning] of [
     [same, 0.09, /^$/],
-    [always, 1, /log_lik is not a number for some .* Stan says: .* parameter is nan/],
+    [always, 1, /log_lik is not a number for some .* Stan says: .* parameter is -?nan/], // -nan on Intel and AMD
   ]) {
     const ado = await start(options);
     while (!ado.done) await ado.update(response);
@@ -659,7 +659,7 @@ refused("a state for a next row that is not there", /^log_lik .* N is 4 .* index
 });
 refused(
   "a predictor scaled to the range of the data, which is 0 / 0 in the first trial",
-  /^log_lik .* N is 1 and the answered trials are \[\]\. .* is nan/,
+  /^log_lik .* N is 1 and the answered trials are \[\]\. .* is -?nan/,
   { block: each("a + b * (x[n] - min(x)) / (max(x) - min(x))") },
   { designs: { x: [1, 2] } },
 );
