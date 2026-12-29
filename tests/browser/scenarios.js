@@ -243,7 +243,7 @@ export async function failed_fits() {
     .replace("data {", "data { int answered;")
     .replace(
       "parameters {",
-      "transformed data { while (answered > 0 && y[1] == 1) { } } parameters {",
+      "transformed data { while (N == 1 && answered == 1 && y[1] == 1) { } } parameters {",
     )
     .replace("log_lik[n] = ", "log_lik[n] = y[n] == 1 ? negative_infinity() : ");
   const jsPsych = initJsPsych();
@@ -261,8 +261,8 @@ export async function failed_fits() {
     choices(jsPsych).map((row) => Boolean(row.ado_error)),
     [true, false, true, false, false, false],
   );
-  // Before each run, 300 s to load the engine again: a timeout ends the workers. The first two runs are in preload().
-  same(limits, [300, 300, 300, 300, ...answers.flatMap(() => [300, 30])]);
+  // Two runs in preload(), then one per trial. After a failed one, 300 s to load the engine again.
+  same(limits, [300, 300, 30, 300, 30, 30, 300, 30, 30, 30]);
   const sd = ado.history.map((trial) => trial.estimate.k.sd);
   same([sd[1] === sd[0], sd[2] === sd[1], sd[3] === sd[2]], [false, true, false]);
 }

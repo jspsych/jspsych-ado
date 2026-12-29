@@ -18,7 +18,7 @@ jsPsych.run([ado.preload({ message: "One moment" })]);
 const next: Promise<{ r_ss: number } | undefined> = trial.on_finish({ response: 1 });
 const k: number | undefined = ado.estimate()?.k.mean;
 
-// The other options, designs as a list, and a property that is not a number.
+// The other options, designs as a list, and a property that is not a number. An interface is accepted everywhere.
 interface Picture {
   size: number;
   image: string;
@@ -28,7 +28,7 @@ const pictures = createADO(jsPsych, {
   model: models.weber_dots,
   designs: list,
   responses: { min: 0, max: 5 },
-  data: { prior: [0, 1] },
+  data: list[0],
   stop: { trials: 40, sd: { w: 0.1 }, min_trials: 15 },
   sampler: { chains: 4 },
   strategy: "random",
@@ -36,6 +36,7 @@ const pictures = createADO(jsPsych, {
   label: "pictures",
 });
 const image: string = pictures.design.image;
+pictures.simulate(list[0], () => list[0]);
 const grid: Record<string, number[]> = { x: [1, 2] }; // as one that is built in a loop
 const x: number = createADO(jsPsych, { model: "", designs: grid, stop: { trials: 4 } }).design.x;
 

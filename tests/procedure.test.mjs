@@ -15,7 +15,8 @@ const jsPsych = (rows = []) => ({
   adaptive: {},
   version: () => "8.5.0",
   getInitSettings: () => ({}),
-  abortExperiment() {},
+  getStartTime: () => rows.length > 0, // also after the experiment
+  abortExperiment: () => assert.ok(rows.length > 0, "no experiment to end"),
   data: { getLastTrialData: () => ({ values: () => rows.slice(-1) }) },
 });
 
@@ -91,10 +92,10 @@ test("the information of a design that was picked at random is its own", async (
 });
 
 // The mean is a + b * x. If the model learns, x is the sum of this and the last design: every answer moves all predictions.
-const LAST = "(n > 1 && answered > 0 ? x[min(n - 1, answered)] : 0)";
+const LAST = "(n > 1 && answered > 0 ? x[min(n - 1, to_int(answered))] : 0)";
 for (const [name, noise, data, sum] of [
-  ["however small the noise is", 0.02, "", "x[n] /* answered */"], // the steps of RANGE are 0.18 wide
-  ["however far an answer moves the predictions", 0.15, "int answered;", `(x[n] + ${LAST})`],
+  ["however small the noise is", 0.02, "", "x[n] /* int answered; */"], // the steps of RANGE are 0.18 wide
+  ["however far an answer moves the predictions", 0.15, "real answered;", `(x[n] + ${LAST})`],
 ])
   test(`the information of a number is right, ${name}`, async () => {
     const model = program({ ...number(`normal_lpdf(y[n] | a + b * ${sum}, ${noise})`), data });
@@ -225,16 +226,32 @@ test("what counts as a response", async () => {
 test("answers that the model hardly expected still count", async () => {
   // Always the same number: in the end, the density is much narrower than one of the `steps`.
   const same = { model: program(number("normal_lpdf(y[n] | a, exp(b))")), responses: RANGE };
-  // Always 1: this makes b > 1.5 likely, for which the model fails at a design that is never shown.
+  // Always 1: this makes b > 1.5 likely, for which the model fails at a design that is never shown. The console says so.
   const always = { model: program({ block: each("x[n] == 0 && b > 1.5 ? log(-b) : b * x[n]") }) };
-  for (const [options, response] of [
-    [same, 0.09],
-    [always, 1],
+  for (const [options, response, warning] of [
+    [same, 0.09, /^$/],
+    [always, 1, /log_lik is not a number for some .* Stan says: .* parameter is nan/],
   ]) {
     const ado = await start(options);
     while (!ado.done) await ado.update(response);
     assert.deepEqual(new Set(ado.history.map((trial) => trial.error)), new Set([undefined]));
+    assert.match(warnings.splice(0).join(), warning);
   }
+});
+
+test("two of each answer, so that a third one is impossible, and none is left at the end", async () => {
+  const block = `{
+    vector[2] left = [2, 2]';
+    for (n in 1:N) {
+      real other = left[2] * exp(a + b * x[n]);
+      log_lik[n] = bernoulli_lpmf(y[n] | other / (left[1] + other));
+      if (n <= answered) left[y[n] + 1] -= 1;
+    }
+  }`;
+  const model = program({ data: "int answered;", block });
+  const ado = await start({ model, stop: { trials: 4 } });
+  for (const response of [1, 0, 1, 0]) await ado.update(response);
+  assert.deepEqual([ado.stop_reason, warnings], ["trials", []]);
 });
 
 test("update() too early, twice, and too late", async () => {
@@ -244,9 +261,21 @@ test("update() too early, twice, and too late", async () => {
   await assert.rejects(ado.update(1), /has not finished/);
   await first;
   await assert.rejects(ado.update(1), /after the procedure was done/);
-  // Repeating a run after an experiment: there is nothing left to end.
+  // Repeating a run after an experiment.
   const repeated = await start({}, [{ rt: 500 }]);
   await assert.rejects(repeated.update("Later"), /needs one of 0, 1/);
+  // Repeating it in the first trial of an experiment, before there are any data: an error alone would leave a blank page.
+  let end;
+  const page = {
+    ...jsPsych(),
+    getStartTime: () => true,
+    abortExperiment: (...args) => (end = args),
+  };
+  const resumed = createADO(page, { model: program(), designs: { x: 1 }, stop: { trials: 1 } });
+  await resumed.ready();
+  await assert.rejects(resumed.update("Later"), /needs one of 0, 1/);
+  assert.match(end[0], /needs one of 0, 1/);
+  assert.match(end[1].ado_error, /needs one of 0, 1/);
 });
 
 test("saved.config and the same responses repeat a run", async () => {
@@ -276,11 +305,14 @@ test("the browser asks whether an author has changed their model file", async (t
 
 test("a simulated participant learns from the trials so far", async () => {
   // Answers 1 after an odd number of trials. Stan allows `jacobian +=` only in this block.
-  const block = "jacobian += 0;" + each("20 * (min(n - 1, answered) % 2) - 10");
-  const ado = await start({ model: program({ data: "int answered;", block }) });
+  const logit = "20 * (min(n - 1, answered) % 2) - 10 + for_each_trial[min(n, answered + 1)]";
+  const block = `jacobian += 0; if (N < 0) print("model {"); ${each(logit)}`;
+  const model = program({ data: "int answered; array[4] int for_each_trial;", block });
+  const data = { for_each_trial: [0, 0, 0, 0] };
+  const ado = await start({ model, data, stop: { trials: 4 } });
   const answer = ado.simulate({ a: 0, b: 0 });
   await ado.ready(true); // as preload() calls it in a simulated run
-  for (let i = 0; i < 4; i++) await ado.update(answer().data.response);
+  while (!ado.done) await ado.update(answer().data.response);
   assert.deepEqual(ado.history.map((trial) => trial.response), [0, 1, 0, 1]); // prettier-ignore
 });
 
@@ -358,6 +390,85 @@ accepted("learning from the answered trials", {
     for (n in 1:N) { y[n] ~ bernoulli_logit(a + b * q); q += 0.3 * (x[n] - q); }
   }`,
 });
+accepted(
+  "a response time that depends on the last one, and more of them are impossible in every trial",
+  {
+    y: "vector[N] y;",
+    data: "int answered;",
+    parameters: "real<lower=0> t0; real<lower=0> fatigue;",
+    block: `{
+      real error = 0;
+      for (n in 1:N) {
+        real t = y[n] - t0 - fatigue * min(n - 1, answered);
+        log_lik[n] = t > 0 ? lognormal_lpdf(t | a + b * error, 1) : negative_infinity();
+        if (n <= answered) error = log(t) - a;
+      }
+    }`,
+    priors: PRIORS + "t0 ~ normal(0.3, 0.1); fatigue ~ normal(0.1, 0.01);",
+  },
+  { responses: { min: 0, max: 40 }, designs: { x: Array.from({ length: 40 }, (_, i) => i) } },
+);
+accepted(
+  "an effect of the last answer that makes the noise negative for some parameter values",
+  {
+    y: "vector[N] y;",
+    data: "int answered;",
+    block: `for (n in 1:N) {
+      int last = min(n - 1, answered);
+      real m = last ? x[n] + b * (y[last] - x[n]) : x[n];
+      log_lik[n] = normal_lpdf(y[n] | m, 0.2 * m);
+    }`,
+  },
+  { responses: { min: 0, max: 9 }, designs: { x: [1, 2, 4] } },
+);
+accepted(
+  "one or two options, and an index of 0 after an answer that was not possible",
+  {
+    data: "int answered; array[N, 2] int option;",
+    block: `{
+      vector[3] value = [0, a, b]';
+      for (n in 1:N) {
+        array[2] int o = option[n];
+        if (o[2]) log_lik[n] = bernoulli_logit_lpmf(y[n] | value[o[2]] - value[o[1]]);
+        else log_lik[n] = y[n] ? negative_infinity() : 0;
+        if (n <= answered) value[o[y[n] + 1]] += 0.3 * x[n];
+      }
+    }`,
+  },
+  {
+    designs: [
+      { x: 1, option: [1, 2] },
+      { x: -1, option: [3, 1] },
+      { x: 1, option: [2, 0] },
+      { x: -1, option: [3, 0] },
+    ],
+  },
+);
+accepted(
+  "states whose probabilities are 0 / 0 after a very unlikely answer",
+  {
+    y: "vector[N] y;",
+    data: "int answered;",
+    block: `{
+      real p = 0.5;
+      for (n in 1:N) {
+        real one = normal_lpdf(y[n] | a + b * x[n], 0.1);
+        real other = normal_lpdf(y[n] | a, 0.1);
+        log_lik[n] = log_mix(p, one, other);
+        if (n <= answered) p = 0.1 + 0.8 * p * exp(one) / (p * exp(one) + (1 - p) * exp(other));
+      }
+    }`,
+  },
+  { responses: RANGE },
+);
+const STEPS = {
+  data: "int answered; int T;",
+  parameters: "vector[T] step;",
+  block: each("a + b * x[n] + sum(step[1:min(n, answered + 1)])"),
+  priors: PRIORS + "step ~ std_normal();",
+};
+const TWO_TRIALS = { data: { T: 2 }, stop: { trials: 2 } };
+accepted("a parameter for each trial of the session, and more designs than trials", STEPS, TWO_TRIALS); // prettier-ignore
 accepted("a probability that is kept above 1e-10, and a prior under which many are lower", {
   block: `for (n in 1:N) {
     real p = inv_logit(a + b * x[n]);
@@ -399,6 +510,7 @@ refused(
   { responses: RANGE, designs: { x: [0, 1, 2, 3, 4] } },
 );
 refused("the likelihood counted twice", DISAGREE, { model: TARGET + APART });
+refused("target += sum(log_lik) forgotten, and a parameter for each trial", DISAGREE, { ...STEPS, model: "" }, TWO_TRIALS); // prettier-ignore
 refused("a probability above 1 that is corrected only in log_lik", DISAGREE, {
   block:
     "for (n in 1:N) log_lik[n] = bernoulli_lpmf(y[n] | fmin(fmax(0.5 + b * x[n], 0.01), 0.99));",
@@ -425,20 +537,24 @@ refused(
 );
 
 const OTHER_ROWS = /log_lik\[n\] must depend only on row n/;
-for (const x of [
-  [1, 2],
-  [1, 2, 3],
-  [-4, -3, -2, -1, 0, 1, 2, 3, 4],
-])
+for (const designs of [{ x: [1, 2] }, { z: [0, 1], x: [1, 2, 3] }, { z: [0, 1, 2], x: [3, 2, 1] }])
   for (const [what, logit] of [
     ["a predictor centered on the whole data set", "a + b * (x[n] - mean(x))"],
     ["a predictor standardized on the whole data set", "a + b * (x[n] - mean(x)) / sd(x)"],
     ["a predictor divided by its largest size", "a + b * x[n] / max(abs(x))"],
+    ["a predictor relative to the first row", "a + b * (x[n] - x[1])"],
     ["the previous response", "a + b * x[n] + (n > 1 ? y[n - 1] : 0)"],
-    ["the response itself", "a + b * x[n] + (min(n, answered) > 0 ? y[min(n, answered)] : 0)"],
+    ["the response itself", "a + b * x[n] + (n > 1 && answered > 0 ? y[min(n, answered)] : 0)"],
+    ["the design itself", "a + b * x[n] + (n > 1 && answered > 0 ? x[min(n, answered)] : 0)"],
+    ["the previous response, but not for the next trial", "a + b * x[n] + (n > 1 && n <= answered ? y[n - 1] : 0)"], // prettier-ignore
+    ["the response before the last, but not for the next trial", "a + b * x[n] + (n > 2 && n <= answered ? y[n - 2] : 0)"], // prettier-ignore
+    ["a repeated response, but not for the next trial", "a + b * x[n] + (n > 1 && n <= answered && y[n] == y[n - 1])"], // prettier-ignore
+    ["the previous response, but only for one possible next trial", "a + b * x[n] + (n > 1 && n <= answered + 1 ? y[n - 1] : 0)"], // prettier-ignore
+    ["the previous response at one design, but not for the next trial", "a + b * x[n] + (x[n] == 2 && n > 1 && n <= answered ? y[n - 1] : 0)"], // prettier-ignore
+    ["the previous response in the second trial, but not for the next one", "a + b * x[n] + (n == 2 && n <= answered ? y[n - 1] : 0)"], // prettier-ignore
   ]) {
     const parts = { data: "int answered;", block: each(logit) };
-    refused(`${what}, ${x.length} designs`, OTHER_ROWS, parts, { designs: { x } });
+    refused(`${what}, ${JSON.stringify(designs)}`, OTHER_ROWS, parts, { designs });
   }
 refused(
   "a change of design",
@@ -446,10 +562,128 @@ refused(
   number("normal_lpdf(y[n] | a + b * (n > 1 && x[n] != x[n - 1]), 1)"),
   { responses: RANGE },
 );
-refused("learning that is forgotten for the next trial", OTHER_ROWS, {
+for (const [what, logit] of [
+  ["the previous response, but not for the next trial", "a + b * x[n] + (n > 1 && n <= answered ? y[n - 1] : 0)"], // prettier-ignore
+  ["for the next trial the response before the last, not the last", "a + b * x[n] + (min(n - 2, answered) > 0 ? y[min(n - 2, answered)] : 0)"], // prettier-ignore
+  ["the likely response after a change of design, but not for the next trial", "a + b * x[n] - 9 * (n > 2 && n <= answered && y[n] == 1 && x[n - 1] != x[n - 2])"], // prettier-ignore
+])
+  refused(`${what}, if one answer is rare`, OTHER_ROWS, {
+    data: "int answered;",
+    block: each(logit),
+    priors: "a ~ normal(9, 0.3); b ~ std_normal();",
+  });
+refused(
+  "the design itself, if every parameter value finds only few of the responses plausible",
+  OTHER_ROWS,
+  {
+    ...number("normal_lpdf(y[n] | a + b * x[n] + (answered > 0 ? x[min(n, answered)] : 0), 0.02)"),
+    data: "int answered;",
+  },
+  { responses: RANGE },
+);
+for (const [what, effect] of [
+  [
+    "the same response to the same design",
+    "last > 1 && x[last] == x[last - 1] && y[last] == y[last - 1]",
+  ],
+  [
+    "the same response to another design",
+    "last > 1 && x[last] != x[last - 1] && y[last] == y[last - 1]",
+  ],
+  [
+    "another response to the same design",
+    "last > 1 && x[last] == x[last - 1] && y[last] != y[last - 1]",
+  ],
+  ["a response that comes back", "last > 2 && y[last] != y[last - 1] && y[last] == y[last - 2]"],
+])
+  refused(
+    `${what}, one of four, but only for one possible next trial`,
+    OTHER_ROWS,
+    {
+      y: "array[N] int y;",
+      data: "int answered;",
+      block: `for (n in 1:N) {
+        int last = min(n - 1, answered);
+        vector[4] value = [a, b * x[n], 2 * b * x[n], 3 * b * x[n]]';
+        if (n <= answered + 1 && ${effect}) value[y[last] + 1] -= 2;
+        log_lik[n] = categorical_logit_lpmf(y[n] + 1 | value);
+      }`,
+    },
+    { responses: [0, 1, 2, 3], designs: { x: [0, 1] } },
+  );
+refused(
+  "a response far from the one before, but not for the next trial",
+  OTHER_ROWS,
+  {
+    ...number(
+      "normal_lpdf(y[n] | a + b * x[n] + (n > 2 && n <= answered && abs(y[n - 1] - y[n - 2]) > 1), 1)",
+    ),
+    data: "int answered;",
+  },
+  { responses: RANGE },
+);
+refused("what was learned about a design, but not for the next trial", OTHER_ROWS, {
   data: "int answered;",
-  block: each("a + b * x[n] + (n <= answered && n > 1 ? x[n - 1] : 0)"),
+  block: `for (n in 1:N) {
+    int seen = 0;
+    if (n <= answered) for (i in 1:(n - 1)) seen += x[i] == x[n];
+    log_lik[n] = bernoulli_logit_lpmf(y[n] | a + b * seen);
+  }`,
 });
+refused("a state for a next row that is not there", /^log_lik .* N is 4 .* index 5 out of range/, {
+  data: "int answered;",
+  block: `{
+    vector[N] state = rep_vector(0, N);
+    for (n in 1:N) {
+      log_lik[n] = bernoulli_logit_lpmf(y[n] | a + b * x[n] + state[min(n, answered + 1)]);
+      if (n <= answered) state[n + 1] = state[n] + 0.3 * (y[n] - 0.5);
+    }
+  }`,
+});
+refused(
+  "a predictor scaled to the range of the data, which is 0 / 0 in the first trial",
+  /^log_lik .* N is 1 and the answered trials are \[\]\. .* is nan/,
+  { block: each("a + b * (x[n] - min(x)) / (max(x) - min(x))") },
+  { designs: { x: [1, 2] } },
+);
+refused("the mean of an option that was never chosen", /^log_lik .* N is 2 .* or a 0 \/ 0/, {
+  data: "int answered;",
+  block: `{
+    real total = 0;
+    real times = 0;
+    for (n in 1:N) {
+      real p = inv_logit(a + (min(n - 1, answered) ? b * total / times : 0));
+      log_lik[n] = log(y[n] ? p : 1 - p);
+      if (n <= answered) { times += y[n]; total += y[n] * x[n]; }
+    }
+  }`,
+});
+refused("learning that ends when the design changes, also among possible trials", OTHER_ROWS, {
+  data: "int answered;",
+  block: `{
+    real learned = 0;
+    for (n in 1:N) {
+      if (n > 1 && x[n] != x[n - 1]) learned = 0;
+      log_lik[n] = bernoulli_logit_lpmf(y[n] | a + learned);
+      if (n <= answered) learned += b;
+    }
+  }`,
+});
+refused(
+  "learning from the reward of a trial before predicting its response",
+  OTHER_ROWS,
+  {
+    data: "int answered;",
+    block: `{
+      vector[2] value = [0, 0]';
+      for (n in 1:N) {
+        if (n <= answered) value[y[n] + 1] += 0.3 * (x[n] * y[n] - value[y[n] + 1]);
+        log_lik[n] = bernoulli_logit_lpmf(y[n] | a + b * (value[2] - value[1]));
+      }
+    }`,
+  },
+  { designs: { x: [0, 1] } },
+);
 
 const TOO_LARGE = /add up to more than 1/;
 refused("a lapse rate for only one of the two responses", TOO_LARGE, {
@@ -486,9 +720,12 @@ refused(
 
 refused(
   "a probability above 1 for many parameter values",
-  /not a number for \d\d% of the parameter values: .*Probability parameter is .*, but must be/,
+  /not a number for \d\d% of the parameter values\. Stan says: .*Probability parameter is .*, but must be/,
   { block: "for (n in 1:N) log_lik[n] = bernoulli_lpmf(y[n] | 0.5 + b * x[n]);" },
 );
+refused("no number if a < -1.5", /^jspsych-ado: log_lik is not a number for some .* Stan says/, {
+  block: each("a + b * x[n] + 0 * sqrt(a + 1.5)"),
+});
 refused(
   "0 * log(0) at one design",
   /not a number for 100% of the parameter values at the design {"x":2}\. .*negative_infinity/,

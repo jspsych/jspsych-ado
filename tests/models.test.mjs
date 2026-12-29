@@ -37,6 +37,27 @@ function summary(draws) {
   });
 }
 
+// First, because the tests of this file share one engine.
+test("a second worker starts only when the first has loaded the engine", async (t) => {
+  const { mock } = t.mock.method(Worker.prototype, "postMessage");
+  const workers = () => new Set(mock.calls.map((call) => call.this)).size;
+  const run = await compile("parameters { real a; } model { a ~ std_normal(); }");
+  assert.equal(workers(), 2); // one that compiles, and one that samples
+  await run({}, null, { chains: 2, warmup: 0, samples: 1 });
+  assert.equal(workers(), 3);
+});
+
+test("after a run that failed, the engine is loaded again before the next one", async (t) => {
+  const { mock } = t.mock.method(Worker.prototype, "postMessage");
+  const run = await compile("data { int n; } parameters { real a; } model { a ~ normal(n, 1); }");
+  await assert.rejects(run({ n: 0 }, null, { chains: 2, warmup: 0, samples: 1e5, seconds: 0 }));
+  assert.ok(mock.calls.every((call) => !call.this.onmessage)); // no worker is still busy with it
+  assert.equal(new Set(mock.calls.map((call) => call.this)).size, 5); // the last two are new
+  // The reason is not lost if that is not possible.
+  t.mock.method(AbortSignal, "timeout", (ms) => (ms > 30000 ? AbortSignal.abort() : undefined));
+  await assert.rejects(run({}, null, { chains: 1, warmup: 0, samples: 1 }), /missing data/);
+});
+
 for (const [file, { truth, trials, posterior, predictions }] of Object.entries(reference)) {
   const code = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
   const variables = Object.keys(trials[0].design);

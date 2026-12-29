@@ -3,12 +3,10 @@ import { createRuntime } from "../core/stanli/index.js";
 
 const engine = createRuntime({ maxWorkers: 1 }); // starts no worker before the first compile()
 
-/** Load the engine; again if a run took too long, because that ends the workers, which all procedures share. */
+/** Load the engine. The second worker starts later, because Safari downloads twice what two of them ask for at once. */
 async function load() {
-  const signal = AbortSignal.timeout(300000);
-  await engine.preload({ signal });
-  engine.configure({ maxWorkers: 2 }); // only now, because Safari downloads twice what two of them ask for at once
-  await engine.preload({ signal });
+  await engine.preload({ signal: AbortSignal.timeout(300000) });
+  engine.configure({ maxWorkers: 2 });
 }
 
 /**
@@ -24,31 +22,36 @@ export async function compile(code) {
     },
   );
   for (const warning of warnings) console.warn(`jspsych-ado: ${warning}`);
-  return async (data, questions, { chains, density, seconds = 30, ...sampler }) => {
-    await load();
+  return (data, questions, { chains, density, seconds = 30, ...sampler }) => {
     const signal = AbortSignal.timeout(1000 * seconds);
-    return Promise.all(
-      Array.from({ length: chains }, (_, i) =>
-        engine.sample({
-          mir,
-          data,
-          predict: questions && { data: questions, output: "log_lik", density },
-          chainId: i + 1,
-          signal,
-          ...sampler,
-        }),
-      ),
+    const fits = Array.from({ length: chains }, (_, i) =>
+      engine.sample({
+        mir,
+        data,
+        predict: questions && { data: questions, output: "log_lik", density },
+        chainId: i + 1,
+        signal,
+        ...sampler,
+      }),
     );
+    return Promise.all(fits).catch(async (error) => {
+      await load().catch(() => {}); // again: a run that takes too long ends the workers, which all procedures share
+      throw error;
+    });
   };
 }
 
+/** The program without comments, and with empty strings (messages in print and reject). */
+export const plain = (code) =>
+  code.replace(/"[^"\n]*"|\/\/.*|\/\*[\s\S]*?\*\//g, (m) => (m[0] === '"' ? '""' : ""));
+
 /** The same program with its parameters moved to data, so that it can be evaluated at known values. */
 export function withKnownParameters(code) {
-  // Comments are removed and strings (messages in print and reject) emptied: they may hold braces.
-  const src = code.replace(/"[^"\n]*"|\/\/.*|\/\*[\s\S]*?\*\//g, (m) => (m[0] === '"' ? '""' : ""));
   const header =
     /\b(functions|(?:transformed\s+)?(?:data|parameters)|model|generated\s+quantities)\s*\{/;
-  const parts = src.split(header).map((part) => part.replace(/\s+/g, " "));
+  const parts = plain(code)
+    .split(header)
+    .map((part) => part.replace(/\s+/g, " "));
   const block = (name) => /.*(?=})/.exec(parts[parts.indexOf(name) + 1])?.[0] ?? "";
   return `functions {${block("functions")}}
 data {${block("data")}${block("parameters")}}

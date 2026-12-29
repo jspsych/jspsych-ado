@@ -2,7 +2,7 @@
 import { checkConfig } from "./config.js";
 import { focus, responseGrid, scoreDesigns, summarize } from "./information.js";
 import { VERSION, failure, makePreloadPlugin } from "./preload.js";
-import { compile, withKnownParameters } from "./stan.js";
+import { compile, plain, withKnownParameters } from "./stan.js";
 
 /** The built-in models: addresses of the .stan files in this package. */
 export const models = {
@@ -53,7 +53,7 @@ export function createADO(jsPsych, config) {
   async function refit(trials) {
     const rows = answeredRows(trials);
     // Not if the model learns: then an answer can move the predictions far away from where the last fit expected them.
-    const learns = /\bint\b[^;]*\banswered\b/.test(settings.model); // it declares `answered`
+    const learns = /\banswered\b/.test(plain(settings.model));
     const grids = designs.map((_, d) =>
       isList || learns || !scores ? responses : focus(scores[d], settings.responses),
     );
@@ -81,6 +81,10 @@ export function createADO(jsPsych, config) {
     );
     // Not later: the answers of a very consistent participant can look like a mistake in the model.
     if (!trials.length) await checkModel(fits[0], questions);
+    if (trials.length < stop.trials && scores.some(({ failed }) => failed > 0.05))
+      console.warn(
+        `jspsych-ado: log_lik is not a number for some parameter values. The next fits may leave them out, so the estimates can be wrong. ${whyNaN(predicted[0].reason)}`,
+      );
   }
 
   /** Pick the next design, or stop. */
@@ -127,7 +131,8 @@ export function createADO(jsPsych, config) {
   function abort(error, row) {
     console.error(error);
     row.ado_error = error.message;
-    jsPsych.abortExperiment(failure("The experiment cannot continue.", error));
+    const title = "The experiment cannot continue.";
+    jsPsych.abortExperiment(failure(title, error), { ado_error: error.message }); // the first trial has no row yet
   }
 
   // Without the promise from update(), jsPsych starts the next trial at once. Whether its design is ready by then depends
@@ -181,7 +186,7 @@ export function createADO(jsPsych, config) {
       });
       history.push({ ...trial, estimate });
       choose();
-      await predictParticipants();
+      if (!stop_reason) await predictParticipants();
       pending = null;
       for (const [name, { mean, sd }] of Object.entries(estimate))
         Object.assign(row, { [`post_mean_${name}`]: mean, [`post_sd_${name}`]: sd });
@@ -189,9 +194,9 @@ export function createADO(jsPsych, config) {
       return ado.design;
     } catch (error) {
       fail(error);
-      if (row !== last) throw error; // outside an experiment
-      // Rejecting would leave the participant on a blank page and skip the experiment's on_finish.
-      abort(error, row);
+      // Rejecting alone would leave the participant on a blank page and skip the experiment's on_finish.
+      if (jsPsych.getStartTime()) abort(error, row);
+      if (row !== last) throw error; // not called for a trial
     }
   }
 
@@ -290,61 +295,93 @@ export function createADO(jsPsych, config) {
       throw new Error(
         `stop.sd: the model has no ${unknown}; it has ${Object.keys(estimate).join(", ")}.`,
       );
-    const bad = scores.find(({ failed }) => failed > 0.1); // rare numerical failures are normal in Stan
-    if (bad)
+    const bad = scores.filter(({ failed }) => failed > 0.1); // rare numerical failures are normal in Stan
+    if (bad.length) {
+      // If Stan refuses a value in one row, all rows fail, and the design to blame is not known.
+      const where =
+        bad.length < scores.length ? ` at the design ${JSON.stringify(bad[0].design)}` : "";
       throw new Error(
-        `log_lik is not a number for ${Math.round(100 * bad.failed)}% of the parameter values${reason ? `: ${reason}` : ` at the design ${JSON.stringify(bad.design)}. Is it computed for all N rows? For an impossible response it must be negative_infinity().`}`,
+        `log_lik is not a number for ${Math.round(100 * bad[0].failed)}% of the parameter values${where}. ${whyNaN(reason)}`,
       );
+    }
 
     const K = responses.values.length;
     const draws = Array.from({ length: values.length / count }, (_, s) => s);
     // Below this, correct formulas such as log(1 - inv_logit(x)) are inaccurate, and it does not matter.
     const tiny = Math.log(1e-9 / responses.width);
     const often = (list, test) => list.filter(test).length > list.length / 10;
-    const differ = (x, reference) =>
-      !Number.isNaN(reference) &&
-      !(Math.max(x, reference) < tiny || Math.abs(x - reference) < 1e-3 + 1e-6 * Math.abs(x));
-    // Every design with a response drawn from the average prediction; in every other round, rare ones are likely too. A
-    // pick is the index of a question.
-    const example = (round) =>
-      scores.map(
-        ({ chances }, d) =>
-          d * K + draw(round % 2 ? chances.map((p) => p ** 0.25) : chances, uniform(round, d)),
-      );
+    const differ = (x, y) => Math.max(x, y) > tiny && Math.abs(x - y) > 1e-3; // false for NaN
+    const earlier = Math.min(3, stop.trials - 1); // no list has more answered trials than a session
+    const rounds = Array.from({ length: 8 }, (_, round) => {
+      // Every design with a response drawn from the average prediction; in every other round, rare ones are likely too. In
+      // random order, so that no design is always left out below. A trial is the index of a question.
+      const trials = scores.map(({ chances }, d) => {
+        const weights = round % 2 ? chances.map((p) => p ** 0.25) : chances;
+        return d * K + draw(weights, uniform(round, d));
+      });
+      trials.sort((p, q) => uniform(round + 9, p) - uniform(round + 9, q));
+      // Fewer until enough draws find all of these responses plausible.
+      let many = trials.slice(0, stop.trials);
+      const plausible = (s) => many.every((q) => values[s * count + q] > tiny);
+      while (many.length > 1 && !often(draws, plausible)) many = many.filter((_, i) => i % 2);
 
-    // Not the first or last design: x / max(abs(x)) looks right there.
-    const [a, other] = [1 / 3, 2 / 3].map((x) => example(0)[Math.floor(x * designs.length)]);
-    const c = a - (a % K) + ((a + 1) % K); // the design of `a`, with the next response
-    // Not the response of `c`: the own response instead of the previous one, y[min(n, answered)], would look right.
-    const b = other % K === c % K ? other - (other % K) + (a % K) : other;
-    const asked = [[[a], 0], [[b], 0], ...[0, 2, 3].map((answered) => [[a, b, c], answered])];
-    for (let round = 0; round < 8; round++) {
-      // Fewer designs until enough draws find all of these responses plausible. In random order, so that no condition is
-      // always left out.
-      let picks = example(round).sort((p, q) => uniform(round + 9, p) - uniform(round + 9, q));
-      const plausible = (s) => picks.every((q) => values[s * count + q] > tiny);
-      while (picks.length > 1 && !often(draws, plausible)) picks = picks.filter((_, i) => i % 2);
-      asked.push([picks, picks.length]);
-    }
+      // Up to four trials: over the rounds, each follows the same and another design with the same and another response.
+      const bit = (i) => ((2 * round) >> i) & 1; // bit(0) and bit(4) are 0
+      const chain = [1, 2, 3, 4].slice(3 - earlier).map((i) => {
+        const trial = trials[bit(i)] ?? trials[0];
+        const other = bit(i) ^ bit(i - 1);
+        // Of a range, some keep the response drawn above, because numbers that are one step apart are nearly the same.
+        return isList || other ? trial - (trial % K) + ((trials[0] + other) % K) : trial;
+      });
+      // Lists of trials, and how many of them are answered.
+      return [
+        [many, many.length],
+        // The trials of the chain one after another: each is the last possible next trial, and in the next list answered.
+        ...chain.map((trial, k) => [
+          [...chain.slice(0, k), ...(k < earlier ? [] : [trials.at(-1)]), trial],
+          k,
+        ]),
+        [chain, chain.length],
+      ];
+    });
     // In one run, not in a loop with `await`: if that takes 5 seconds, a function created in the loop can see the
     // variables of an earlier round in Safari (https://github.com/oven-sh/WebKit/pull/657). The seed is that of `prior`,
     // so the draws are the same.
-    const lists = asked.map(([picks, answered]) => {
-      const rows = picks.map((q) => questions[q]);
+    const asked = rounds.flat();
+    const lists = asked.map(([trials, answered]) => {
+      const rows = trials.map((q) => questions[q]);
       return stanData(rows, answered);
     });
     const how = { ...FIRST_FIT, chains: 1, density: true };
     const [{ predicted }] = await run(stanData([], 0), lists, how);
-    const at = (i, s, n) => predicted[i].values[s * predicted[i].count + n]; // row n in the answer to asked[i]
+    asked.forEach((list, i) => list.push(predicted[i]));
+    const at = ([, , { count, values }], s, n) => values[s * count + n]; // row n of a list
+    const last = (list, s) => at(list, s, list[0].length - 1);
 
-    // A trial's log_lik must be the same by itself as among all others, also after a trial of another design, and the same
-    // once it is answered as when it was only possible.
-    const moved = (i, s) => asked[i][0].some((q, n) => differ(at(i, s, n), values[s * count + q]));
-    const wrong = (s) => [0, 1, 2].some((i) => moved(i, s)) || differ(at(4, s, 2), at(3, s, 2));
+    // The log_lik of a first trial must be the same as among all possible ones, and that of a later trial the same once it
+    // is answered as when it was possible, even after another possible one.
+    const wrong = (s) =>
+      asked.some((list) => differ(at(list, s, 0), values[s * count + list[0][0]])) ||
+      rounds.some(([, ...chain]) =>
+        chain.slice(1).some((list, k) => differ(at(list, s, k), last(chain[k], s))),
+      );
     if (often(draws, wrong))
       throw new Error(
-        "log_lik[n] must depend only on row n (its design and response) and the parameters, not on other rows, as with mean(x), y[n - 1], N or a bound such as upper=min(y). A model of sequential effects may use the rows up to `answered`.",
+        "log_lik[n] must depend only on row n (its design and response) and the parameters, not on other rows, as with mean(x), y[n - 1], N or a bound such as upper=min(y). A model of sequential effects may also use the answered trials before row n: rows 1 to min(n - 1, answered).",
       );
+
+    // The program may fail after answers that are impossible for a parameter value, but not after plausible ones.
+    for (const [, ...chain] of rounds) {
+      let able = draws; // those for which the answers so far are plausible
+      for (const list of chain) {
+        const [trials, answered, { reason }] = list;
+        if (able.length > draws.length / 10 && able.every((s) => Number.isNaN(last(list, s))))
+          throw new Error(
+            `log_lik is not a number if N is ${trials.length} and the answered trials are ${JSON.stringify(trials.slice(0, answered).map((q) => questions[q]))}. ${whyNaN(reason)}`,
+          );
+        able = able.filter((s) => last(list, s) > tiny);
+      }
+    }
 
     if (scores.some(({ total }) => total > (isList ? 1.001 : 1.5)))
       throw new Error(
@@ -352,7 +389,7 @@ export function createADO(jsPsych, config) {
       );
 
     // Trials must change the model's log density by exactly the sum of their log_lik, but Stan may leave out constants.
-    for (const { count: size, values: logLik, lp } of predicted.slice(5)) {
+    for (const [[, , { count: size, values: logLik, lp }]] of rounds) {
       const own = (s) => logLik.subarray(s * size, (s + 1) * size);
       const gaps = Float64Array.from(
         draws.filter((s) => own(s).every((x) => x > tiny)),
@@ -425,6 +462,12 @@ function save(row, columns) {
 // response or an rt. These fields are not public; if they disappear, such a trial shows an error instead of the author's
 // message, or counts as incorrect if on_finish compares the missing response with the right one.
 const isEnding = (jsPsych) => jsPsych.timeline?.getLatestNode?.().parent?.shouldAbort;
+
+/** What to look for if log_lik is not a number. */
+const whyNaN = (reason) =>
+  reason
+    ? `Stan says: ${reason}`
+    : "Is there a row without a value, or a 0 / 0? For an impossible response it must be negative_infinity(). Or does another line of `generated quantities` fail, as poisson_rng() does if the rate is too large?";
 
 /** A number in [0, 1) that depends only on the seed and the trial, so that a run can be repeated exactly. */
 function uniform(seed, trial) {

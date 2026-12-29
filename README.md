@@ -148,9 +148,10 @@ model {
 
 After each response the program is fitted to the trials so far. Then it gives the probability of every response to every design, which shows how much each design can teach.
 
-- Every parameter needs a prior: the first design is chosen from the priors alone.
-- `log_lik[n]` depends on trial `n` and the parameters only, so no `mean(delay)`. If your model learns from earlier trials, declare `int<lower=0> answered` in `data`: rows 1 to `answered` are the answered trials, in order, and every other row is one possible next trial. What is learned from, such as a reward, must be a design variable: trials without a response are left out, so row `n` need not be trial `n`.
-- Give every response some probability, for example with a lapse rate. After a response that the model calls impossible (`negative_infinity()`), the fit fails.
+- Every parameter needs a prior: the first design is chosen from the priors alone. The number of parameters must not change during a session: if there is one for each trial, pass the number of trials as `data`.
+- `log_lik[n]` depends on trial `n` and the parameters only, so no `mean(delay)`. If your model learns from earlier trials, declare `int<lower=0> answered` in `data`: rows 1 to `answered` are the answered trials, in order, and every other row is one possible next trial. So row `n` may use rows 1 to `min(n - 1, answered)`. What is learned from, such as a reward, must be a design variable: trials without a response are left out, so row `n` need not be trial `n`.
+- Give every response some probability, for example with a lapse rate. After a response that the model calls impossible (`negative_infinity()`), the fit fails. `ado.preload()` also tries impossible responses, so set no limits in the data blocks that they would break, such as `int<lower=0> left`.
+- Avoid `log(0)`, even where the result is right, as in `inv_logit(slope * log(x[n]))` for a blank trial with `x = 0`, or for a lapse rate of 0 in `log_sum_exp()`: Stan cannot calculate the gradient, so the fit after every such trial fails. Write `x[n] > 0 ? ... : 0`, or use `log_mix()`.
 - A program with the likelihood in `model` (`y ~ ...`) and `log_lik` in `generated quantities` works too. `ado.preload()` checks that the two agree.
 - Read the browser's console while you try the study. The Stan compiler's warnings are there, for example that `1 / 3` is 0.
 - Every parameter, and every other single number that the program computes, appears in `estimate()` and in the data. The elements of a vector are called `cut.1`, `cut.2`, ..., also in `stop.sd`. Give the numbers in `generated quantities` no limits (`real x`, not `real<upper=100> x`): if a single draw exceeds one, all estimates of that trial are missing.
