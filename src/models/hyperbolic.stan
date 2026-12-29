@@ -21,7 +21,7 @@ transformed parameters {
 }
 model {
   k ~ lognormal(-4, 2);
-  tau ~ lognormal(0, 1);               // suits amounts up to about 100
+  tau ~ lognormal(-1, 1.5);            // suits amounts up to about 1000
   target += sum(log_lik);
 }
 generated quantities {

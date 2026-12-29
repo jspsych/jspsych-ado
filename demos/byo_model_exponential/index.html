@@ -29,7 +29,7 @@
     }
     model {
       k ~ lognormal(-4, 2);
-      tau ~ lognormal(0, 1);
+      tau ~ lognormal(-1, 1.5);
       target += sum(log_lik);
     }`;
 

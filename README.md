@@ -117,7 +117,7 @@ If a fit fails or takes more than 30 seconds, the trial teaches nothing and the 
 | `weber_dots`           | `n_blue`, `n_yellow`                              | 1 = correct                                                                                         | `w`                  |
 | `magnitude_estimation` | `s`                                               | the logarithm of the estimate, which must be above 0; for example `responses: { min: -5, max: 14 }` | `loga`, `b`, `sigma` |
 
-The priors are part of the model: check that they suit your units and participants, or copy [the file](https://github.com/jspsych/jspsych-ado/tree/main/src/models) and change them. For example, `tau` in `hyperbolic`, the consistency, is per unit of money, and its prior suits amounts up to about 100. With larger ones, divide the amounts by 100 for the model, or lower that prior.
+The priors are part of the model: check that they suit your units and participants, or copy [the file](https://github.com/jspsych/jspsych-ado/tree/main/src/models) and change them. For example, `tau` in `hyperbolic`, the consistency, is per unit of money, and its prior suits amounts up to about 1,000. With larger ones, divide the amounts by 100 for the model, or lower that prior.
 
 ## Writing a model
 
@@ -141,7 +141,7 @@ transformed parameters {
 }
 model {
   k ~ lognormal(-4, 2);
-  tau ~ lognormal(0, 1);
+  tau ~ lognormal(-1, 1.5);
   target += sum(log_lik);
 }
 ```

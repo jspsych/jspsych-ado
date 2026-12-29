@@ -1,5 +1,6 @@
 // The Stan programs in this repository, run by the vendored engine in plain Node, against posteriors and predictions
-// recorded from jspsych-ado 0.3.0 (a different sampler build and a separate copy of each likelihood).
+// recorded from jspsych-ado 0.3.0 (a different sampler build and a separate copy of each likelihood). The posteriors of
+// `hyperbolic`, which has another prior since then, are from numerical integration.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
