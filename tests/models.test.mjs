@@ -11,6 +11,7 @@ import reference from "./reference.json" with { type: "json" };
 /** Data for a program, from rows of { design, response }. */
 const pack = (rows, designVariables) => ({
   N: rows.length,
+  answered: rows.length,
   y: rows.map((row) => row.response),
   ...Object.fromEntries(designVariables.map((name) => [name, rows.map((row) => row.design[name])])),
 });

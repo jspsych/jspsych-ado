@@ -1,6 +1,6 @@
 // Real pages in headless Chrome: the scenarios, every demo, and the published files. jsPsych and its plugins come from
 // unpkg, as in a real study.
-import test, { after, before } from "node:test";
+import test, { after, before, describe } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -86,13 +86,11 @@ function simulate() {
   });
 }
 
-test("demos", { concurrency: 4 }, (t) =>
-  Promise.all(
-    readdirSync(join(root, "demos"), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map(({ name }) => t.test(name, () => passes(`${here}demos/${name}/`, simulate))),
-  ),
-);
+describe("demos", { concurrency: 4 }, () => {
+  for (const entry of readdirSync(join(root, "demos"), { withFileTypes: true }))
+    if (entry.isDirectory())
+      test(entry.name, () => passes(`${here}demos/${entry.name}/`, simulate));
+});
 
 test("one version number everywhere", () => {
   for (const file of ["README.md", "src/preload.js", "demos/delay_discounting_tutorial/index.html"])

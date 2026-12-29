@@ -8,7 +8,6 @@ Complete experiments, one page each. They run at `https://jspsych.github.io/jsps
 | [`delay_discounting_tutorial`](delay_discounting_tutorial/) | The smallest complete experiment. Start here.                                                                      |
 | [`delay_discounting`](delay_discounting/)                   | Styled answer cards, keyboard shortcuts, and charts of the estimates at the end.                                   |
 | [`byo_model_exponential`](byo_model_exponential/)           | A model of your own, written in the page.                                                                          |
-| [`byo_task_money_choice`](byo_task_money_choice/)           | A task of your own with a model that ships with the package.                                                       |
 | [`size_discrimination`](size_discrimination/)               | A fixation cross before each adaptive response, a model of its own, and the estimate at the end. Needs a keyboard. |
 | [`line_length_discrimination`](line_length_discrimination/) | A choice between three options.                                                                                    |
 | [`halberda_dot_comparison`](halberda_dot_comparison/)       | Canvas trials; the model sees correct or incorrect, not the key. Needs a keyboard.                                 |

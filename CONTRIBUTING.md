@@ -45,6 +45,16 @@ If you have an idea for a new feature, such as a new model, option, or demo:
 
 There is no build step. The files in `src/` are the files that are published, so that a page can load them directly.
 
+### Adding a task or a demo
+
+A task is not a part of the package: it is an ordinary jsPsych timeline, so a new one comes as a demo.
+
+1. Write `demos/<name>/index.html`, one page that imports `../../src/index.js`. Take a model from `models`, or put a
+   `.stan` file next to the page. A model belongs in the package only if other tasks can use it.
+2. Add a row to `demos/README.md`.
+3. Run `npm test`. It opens every demo in a browser and lets jsPsych's simulation answer it. For yours alone:
+   `node --test --test-name-pattern="<name>" tests/browser.test.mjs`
+
 ### Adding a model
 
 1. Write `src/models/<name>.stan`. The README describes what the program receives and must report.
@@ -54,9 +64,10 @@ There is no build step. The files in `src/` are the files that are published, so
    - `truth`: a value for each parameter.
    - `trials`: 40 trials `{ design, response }` of a simulated participant with these values.
    - `posterior`: for the first `0`, `10` and `40` trials, the 10%, 50% and 90% quantiles of each parameter, each as
-     `[value, Monte Carlo error]`.
+     `[value, Monte Carlo error]`. In R, `quantile2()` and `mcse_quantile()` of the posterior package give both.
    - `predictions`: a few trials `{ design, response, probability }`: how likely the response is at `truth` (for a number,
-     its probability density).
+     its probability density). If the model learns, each of these trials comes after the ones above it, as in a session.
+4. Use the model in a demo, as described above: only that tests its address in `models`.
 
 ### Updating stanli
 

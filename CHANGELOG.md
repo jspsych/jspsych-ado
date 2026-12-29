@@ -215,7 +215,7 @@ jsPsych.run([intro, ...ado.createTimeline(trial), end]);
   `null`: that is the opt-out for server-hosted artifacts (whose `main.js` fetches its
   sibling wasm), and `prepareModel` sets it, so the documented
   `prepareModel(...)` → `createController(...)` workflow is warning-free.
-- Test tiers are named by what they check: `npm run test:wasm` (was `test:smoke`) runs
+- Test tiers are named by what they check: `npm run test:wasm` runs
   all real-WASM recovery/parity tests under `tests/wasm/`; the browser tests live at
   `tests/browser/<demo>.mjs`.
 - Narrowed the package `exports` to the supported public surface: the façade (`.`),
@@ -331,7 +331,7 @@ jsPsych.run([intro, ...ado.createTimeline(trial), end]);
 ### Internal
 
 - Test hardening: controller/timeline failure-path coverage, a JS-vs-compiled-Stan
-  likelihood-parity smoke (+ fixed-seed determinism), and real-WASM recovery smokes
+  likelihood-parity check (+ fixed-seed determinism), and real-WASM recovery checks
   for the 3-parameter categorical model and the exponential demo model (#104, #87, #89).
 - Release engineering: committed `package-lock.json` (CI uses `npm ci`), `engines.node`,
   this `CHANGELOG`, and a tag-triggered, fully-gated `npm publish --provenance` workflow.
@@ -355,7 +355,7 @@ server and no Python).
 - Model/task split: `registerTask` + `registerModelPackage` + `createTimeline`,
   proven across delay discounting (binary), Halberda dots (binary correctness), and
   3IFC line length (3-way categorical).
-- Bundler-safe committed WASM (Vite + webpack), guarded by a real bundler CI smoke (#57).
+- Bundler-safe committed WASM (Vite + webpack), guarded by a test with real bundlers in CI (#57).
 - jsPsych plugins injected via config (optional peer dependencies), with a UMD-global
   fallback for static pages.
 - Per-task CSS, committed compiled models, and the vendored tinystan sampler.
