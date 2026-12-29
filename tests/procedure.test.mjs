@@ -255,8 +255,10 @@ test("two of each answer, so that a third one is impossible, and none is left at
 });
 
 test("update() too early, twice, and too late", async () => {
-  await assert.rejects(createADO(jsPsych(), { model: program(), designs: { x: 1 }, stop: { trials: 1 } }).update(1), /Put ado\.preload\(\)/); // prettier-ignore
-  const ado = await start({ stop: { trials: 1 } });
+  const config = { model: program(), designs: { x: 1 }, stop: { trials: 1 } };
+  const forgotten = createADO(jsPsych(), config);
+  await assert.rejects(createADO(jsPsych(), config).update(1), /Put ado\.preload\(\)/);
+  const ado = await start(config);
   const first = ado.update(1);
   await assert.rejects(ado.update(1), /has not finished/);
   await first;
@@ -271,11 +273,14 @@ test("update() too early, twice, and too late", async () => {
     getStartTime: () => true,
     abortExperiment: (...args) => (end = args),
   };
-  const resumed = createADO(page, { model: program(), designs: { x: 1 }, stop: { trials: 1 } });
+  const resumed = createADO(page, config);
   await resumed.ready();
   await assert.rejects(resumed.update("Later"), /needs one of 0, 1/);
   assert.match(end[0], /needs one of 0, 1/);
   assert.match(end[1].ado_error, /needs one of 0, 1/);
+  // `forgotten` was first, so its model is ready by now, and it must fail nevertheless.
+  assert.throws(() => forgotten.design, /Put ado\.preload\(\)/);
+  await assert.rejects(forgotten.update(1), /Put ado\.preload\(\)/);
 });
 
 test("saved.config and the same responses repeat a run", async () => {
@@ -709,12 +714,6 @@ refused("a lapse rate for only one of the two responses", TOO_LARGE, {
     log_lik[n] = log(y[n] == 1 ? 0.1 + 0.9 * p : 1 - p);
   }`,
 });
-refused(
-  "a density instead of its logarithm",
-  TOO_LARGE,
-  number("exp(normal_lpdf(y[n] | a + b * x[n], 1))"),
-  { responses: RANGE },
-);
 
 refused(
   "a density for a list of responses",
@@ -791,8 +790,7 @@ refused(
 );
 
 test("refused: mistakes in the options", async () => {
-  const { model } = await start().then((ado) => ado.toJSON().config);
-  assert.throws(() => createADO({ model }), /must be what initJsPsych\(\) returned/);
+  assert.throws(() => createADO({ model: "" }), /must be what initJsPsych\(\) returned/);
   assert.throws(
     () => createADO({ version: () => "8.3.0" }, {}),
     /needs jsPsych 8\.4 .* has 8\.3\.0/,

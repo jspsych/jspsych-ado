@@ -107,15 +107,6 @@ export async function promise_not_returned() {
   }
 }
 
-/** preload() forgotten: the author must hear of it even if the model was ready in time. */
-export async function preload_forgotten() {
-  const jsPsych = initJsPsych();
-  const ado = make(jsPsych);
-  await make(jsPsych).ready();
-  await make(jsPsych).ready(); // `ado` was first, so it is ready by now
-  says(await jsPsych.run([choice(ado)]).catch((error) => error.message), /Put ado\.preload\(\)/);
-}
-
 /** Two of our procedures and one of jsPsych's own staircases, interleaved by jsPsych. */
 export async function interleaved() {
   const jsPsych = initJsPsych();
@@ -201,39 +192,32 @@ export async function given_up() {
     { ...ado.preload(), on_load: () => jsPsych.finishTrial() },
     { type: jsPsychCallFunction, async: true, func },
   ]);
-  says(jsPsych.data.get().values().at(-1).value, /nope\.stan could not be loaded/);
+  says(jsPsych.data.get().values().at(-1).value, /nope\.stan could not be loaded \(error 404\)/);
   same(screen(), "");
 }
 
 /** A mistake in the model is on the screen, in the compiler's own words, and in the data. */
 export async function model_errors() {
   const code = await (await fetch(models.hyperbolic)).text();
-  for (const [model, message] of [
-    [code.replace("real<lower=0> k;", "real<lower=0> k"), /Ill-formed[^]*real<lower=0> k /],
-    ["nope.stan", /nope\.stan could not be loaded \(error 404\)/],
-  ]) {
-    const jsPsych = initJsPsych();
-    const ado = make(jsPsych, { model });
-    await jsPsych.run([ado.preload(), choice(ado)]);
-    says(screen(), message);
-    says(jsPsych.data.get().values()[0].ado_error, message);
-  }
+  const jsPsych = initJsPsych();
+  const ado = make(jsPsych, { model: code.replace("real<lower=0> k;", "real<lower=0> k") });
+  await jsPsych.run([ado.preload(), choice(ado)]);
+  const message = /Ill-formed[^]*real<lower=0> k /;
+  says(screen(), message);
+  says(jsPsych.data.get().values()[0].ado_error, message);
 }
 
 /** A mistake in the experiment gives an instruction, not a wrong design, and the data are still delivered. */
 export async function experiment_errors() {
-  for (const [options, message] of [
-    [(ado) => ({ on_finish: () => ado.update("Later") }), /needs one of 0, 1.*got "Later"/],
-    [() => ({ data: { r_ss: "mine" } }), /already has a column called r_ss/],
-  ]) {
-    let last;
-    const jsPsych = initJsPsych({ on_finish: (data) => (last = data.values().at(-1)) });
-    const ado = make(jsPsych);
-    await jsPsych.run([ado.preload(), until_done(ado, choice(ado, options(ado)))]);
-    says(screen(), message);
-    says(last.ado_error, message);
-    same([ado.stop_reason, choices(jsPsych).length], ["error", 1]);
-  }
+  let last;
+  const jsPsych = initJsPsych({ on_finish: (data) => (last = data.values().at(-1)) });
+  const ado = make(jsPsych);
+  const trial = choice(ado, { data: { r_ss: "mine" } });
+  await jsPsych.run([ado.preload(), until_done(ado, trial)]);
+  const message = /already has a column called r_ss/;
+  says(screen(), message);
+  says(last.ado_error, message);
+  same([ado.stop_reason, choices(jsPsych).length], ["error", 1]);
 }
 
 /** An endless fit, and a response that the model calls impossible: the participant goes on, and later fits work. */
