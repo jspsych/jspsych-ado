@@ -28,6 +28,8 @@ Save this as `study.html` and open it in a browser.
 
 ```html
 <!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
 <script src="https://unpkg.com/jspsych@8.5.0"></script>
 <script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
 <link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
@@ -121,7 +123,7 @@ The priors are part of the model: check that they suit your units and participan
 
 ## Writing a model
 
-A model is the Stan program that you would use to analyze the finished experiment. It takes `N` trials and reports `log_lik`, the log probability of each response, as for the [loo](https://mc-stan.org/loo/) package.
+A model is the Stan program that you would use to analyze one participant's data. It takes `N` trials and reports `log_lik`, the log probability of each response, as for the [loo](https://mc-stan.org/loo/) package.
 
 ```stan
 data {
@@ -178,10 +180,10 @@ A time limit removes the slowest reaction times and so biases the estimates. Set
 **Stop when the estimates are precise.**
 
 ```js
-stop: { trials: 40, sd: { log_k: 0.1, tau: 0.1 }, min_trials: 15 },
+stop: { trials: 40, sd: { log_k: 0.2, tau: 0.2 }, min_trials: 15 },
 ```
 
-This stops after 40 trials, or from the 15th on as soon as the posterior standard deviation of every listed parameter is below its limit. List the one for consistency (`tau`) too. Without it, a few answers that happen to agree can end the session of an inconsistent participant early, with an estimate that looks precise and is wrong. The standard deviations are estimates themselves, so set limits 10 to 20% below what you need. In the quick start, few participants reach the limits above before the 40th trial, so try yours with simulated participants.
+This stops after 40 trials, or from the 15th on as soon as the posterior standard deviation of every listed parameter is below its limit. List the one for consistency (`tau`) too. Without it, a few answers that happen to agree can end the session of an inconsistent participant early, with an estimate that looks precise and is wrong. The standard deviations are estimates themselves, so set limits 10 to 20% below what you need. In the quick start, the limits above end about half of the sessions within 25 trials; try yours with simulated participants.
 
 **Correct or incorrect.** Compute the right key from the design, before `update()` changes it:
 
@@ -221,7 +223,7 @@ const mixed = {
 
 One of the two can be a staircase of jsPsych, which takes only `true` or `false`, also when nobody responded. To simulate, write `const a = small.simulate(...), b = large.simulate(...)` and `simulation_options: () => (tracks.current === small ? a : b)`.
 
-**Save the whole run** in one row with `{ type: jsPsychCallFunction, func: () => ado.toJSON() }`. With the same version of the package, this repeats it in any browser, with the same designs and estimates unless a fit failed:
+**Save the whole run** in one row with `{ type: jsPsychCallFunction, func: () => ado.toJSON() }`. With the same version of the package, this repeats it in any browser, with the same designs and estimates unless a fit failed (`saved` is the `value` of that row):
 
 ```js
 const again = createADO(jsPsych, saved.config);
@@ -229,7 +231,7 @@ await again.ready();
 for (const { response } of saved.history) await again.update(response);
 ```
 
-To continue a run in a second session, do this before `jsPsych.run()`, not during the experiment.
+To continue a run in a second session, do this before `jsPsych.run()`, not during the experiment, and with more trials in total: `createADO(jsPsych, { ...saved.config, stop: { trials: 80 } })`.
 
 ## Browsers and hosting
 
