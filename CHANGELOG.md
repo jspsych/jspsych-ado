@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 While the package is pre-1.0, minor versions may include breaking changes.
 
-## [0.4.0] - unreleased
+## [0.4.0] - 2026-12-30
 
 Version 0.4 is a new interface and a new engine. There is no compatibility layer: an experiment written for 0.3 keeps
 working with `jspsych-ado@0.3`, and moving it to 0.4 means changing the lines below. Data already collected are not
@@ -361,6 +361,7 @@ server and no Python).
   fallback for static pages.
 - Per-task CSS, committed compiled models, and the vendored tinystan sampler.
 
+[0.4.0]: https://github.com/jspsych/jspsych-ado/compare/b07ffe4...v0.4.0
 [0.3.1]: https://github.com/jspsych/jspsych-ado/compare/v0.3.0...b07ffe4
 [0.3.0]: https://github.com/jspsych/jspsych-ado/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/jspsych/jspsych-ado/compare/v0.1.1...v0.2.0

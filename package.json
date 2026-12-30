@@ -4,6 +4,7 @@
   "description": "Adaptive Design Optimization for jsPsych: each trial shows one of the designs that are expected to teach you the most about this participant. Models are Stan programs that run in the browser.",
   "type": "module",
   "license": "MIT",
+  "homepage": "https://jspsych.github.io/jspsych-ado/",
   "keywords": [
     "jspsych",
     "adaptive-design-optimization",
