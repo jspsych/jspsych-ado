@@ -1,33 +1,23 @@
 /** One small chart per parameter: posterior mean (line) and +/- 1 SD (band) after each trial of ado.history. */
 export function posteriorCharts(history) {
-  const [W, H, left, right, top, bottom] = [340, 170, 66, 10, 26, 24];
-  const [width, height] = [W - left - right, H - top - bottom];
   const short = (v) => String(+v.toPrecision(3));
-  const text = (x, y, anchor, size, ink, content) =>
-    `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" fill="${ink}">${content}</text>`;
   const chart = (name) => {
     const at = history.map((h) => h.estimate[name]);
-    // The first estimates are too uncertain to set the scale, so the last one does; what is outside of it is cut off.
-    const last = at.at(-1);
-    const [lo, hi] = [last.mean - 3 * last.sd, last.mean + 3 * last.sd];
-    const x = (i) => left + (width * i) / Math.max(1, at.length - 1);
-    const y = (v) => top + (height * (hi - v)) / (hi - lo || 1);
-    const path = (f) => at.map((e, i) => `${x(i).toFixed(1)},${y(f(e)).toFixed(1)}`);
-    const band = [...path((e) => e.mean + e.sd), ...path((e) => e.mean - e.sd).reverse()].join(" ");
-    const hover = at.map(
-      (e, i) =>
-        `<circle cx="${x(i).toFixed(1)}" cy="${y(e.mean).toFixed(1)}" r="8" fill="transparent"><title>trial ${i + 1}: ${short(e.mean)}, SD ${short(e.sd)}</title></circle>`,
-    );
-    return `<svg width="${W}" height="${H}" role="img" aria-label="${name}: mean ${short(last.mean)}, SD ${short(last.sd)}">
-      ${text(left, 14, "start", 13, "#191919", `${name} = ${short(last.mean)} (SD ${short(last.sd)})`)}
-      ${[lo, hi].map((v) => `<line x1="${left}" x2="${W - right}" y1="${y(v)}" y2="${y(v)}" stroke="#e5e5e5"/>${text(left - 5, y(v) + 4, "end", 11, "#666", short(v))}`).join("")}
-      ${text(left, H - 6, "start", 11, "#666", "trial 1")}${text(W - right, H - 6, "end", 11, "#666", at.length)}
-      <svg x="${left}" y="${top}" width="${width}" height="${height}" viewBox="${left} ${top} ${width} ${height}">
-      <polygon points="${band}" fill="#257de0" fill-opacity="0.15"/>
-      <polyline points="${path((e) => e.mean).join(" ")}" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
-      ${hover.join("")}</svg></svg>`;
+    // The first estimates are too uncertain to set the scale, so y counts SDs of the last one; the rest is cut off.
+    const { mean, sd } = at.at(-1);
+    const title = `${name} = ${short(mean)} (SD ${short(sd)})`;
+    const path = (k) => at.map((e, i) => `${i},${short((mean - e.mean - k * e.sd) / (sd || 1))}`);
+    return `<svg width="340" viewBox="0 0 340 170" font-size="11" fill="#666" role="img" aria-label="${title}">
+      <text x="66" y="14" font-size="13" fill="#191919">${title}</text>
+      <text x="61" y="30" text-anchor="end">${short(mean + 3 * sd)}</text>
+      <text x="61" y="150" text-anchor="end">${short(mean - 3 * sd)}</text>
+      <text x="66" y="164">trial 1</text><text x="330" y="164" text-anchor="end">${at.length}</text>
+      <path d="M66 26h264M66 146h264" stroke="#e5e5e5"/>
+      <svg x="66" y="26" width="264" height="120" viewBox="0 -3 ${at.length - 1 || 1} 6" preserveAspectRatio="none">
+      <polygon points="${[...path(1), ...path(-1).reverse()].join(" ")}" fill="#257de0" fill-opacity="0.15"/>
+      <polyline points="${path(0).join(" ")}" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      <g fill="transparent">${at.map((e, i) => `<rect x="${i - 0.5}" y="-3" width="1" height="6"><title>trial ${i + 1}: ${short(e.mean)}, SD ${short(e.sd)}</title></rect>`).join("")}</g></svg></svg>`;
   };
-  return Object.keys(history[0]?.estimate ?? {})
-    .map(chart)
-    .join("");
+  const names = Object.keys(history[0]?.estimate ?? {});
+  return names.map(chart).join("");
 }

@@ -33,9 +33,8 @@
       {
         type: jsPsychHtmlSliderResponse,
         stimulus: () => {
-          const diameter = 7.5 * Math.sqrt(ado.design.s); // 24 to 237 px
-          return `<div style="width: ${diameter}px; height: ${diameter}px; margin: ${130 - diameter / 2}px auto;
-            border-radius: 50%; background: #3b6ea5"></div>`;
+          const radius = 2.5 * Math.sqrt(ado.design.s); // 8 to 79 px
+          return `<svg width="160" viewBox="-80 -80 160 160"><circle r="${radius}" fill="#3b6ea5" /></svg>`;
         },
         min: 1,
         max: 200,

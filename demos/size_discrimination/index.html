@@ -5,14 +5,6 @@
 <script src="https://unpkg.com/jspsych@8.5.0"></script>
 <script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response@2.1.0"></script>
 <link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
-<style>
-  .circle {
-    display: inline-block;
-    vertical-align: middle;
-    margin: 0 5vw;
-    border-radius: 50%;
-  }
-</style>
 
 <script type="module">
   import { createADO } from "../../src/index.js";
@@ -27,7 +19,7 @@
   });
 
   const circle = (diameter, color) =>
-    `<div class="circle" style="width: ${diameter}px; height: ${diameter}px; background: ${color}"></div>`;
+    `<svg width="${diameter}" viewBox="-1 -1 2 2" style="margin: 0 5vw; vertical-align: middle"><circle r="1" fill="${color}" /></svg>`;
 
   const instructions = {
     type: jsPsychHtmlKeyboardResponse,
