@@ -20,7 +20,7 @@
 
 In a [jsPsych](https://www.jspsych.org) experiment with ADO, each trial shows one of the designs that are expected to teach you the most about this participant. A design is what you vary from trial to trial, such as two amounts and a delay.
 
-You write the model in [Stan](https://mc-stan.org). The participant's browser compiles it, fits it after every response, and picks the next design. There is no server and nothing to build. Try [a demo](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/), or read more on [the website](https://jspsych.github.io/jspsych-ado/).
+You write the model in [Stan](https://mc-stan.org). The participant's browser compiles it, fits it after every response, and picks the next design. There is no server and nothing to build. Try [a demo](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/). [The website](https://jspsych.github.io/jspsych-ado/) has guides, the math behind the method, and an example that runs in the page.
 
 ## Quick start
 

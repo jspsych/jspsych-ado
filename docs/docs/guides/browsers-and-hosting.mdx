@@ -20,7 +20,7 @@ Your experiment needs jsPsych 8.4 or newer.
 
 ## How long it takes
 
-**The first visit** loads 3 MB, mostly Stan itself, or 5.4 MB in a private window of Safari. The browser does this
+**The first visit** loads 3 MB, mostly Stan itself, or 5.5 MB in a private window of Safari. The browser does this
 while the participant reads your instructions.
 
 | Connection   | Model is ready after |
@@ -31,7 +31,7 @@ while the participant reads your instructions.
 | Later visits | less than 1 second   |
 
 These numbers are for servers that compress files and let the browser keep them, as unpkg and other public servers
-(CDNs) do. Without compression, the first visit loads 9.5 MB.
+(CDNs) do. Without compression, the first visit loads 9.6 MB.
 
 **The gap between two trials** grows by the time that the browser needs to choose the next question. On a laptop, that
 is:
@@ -83,7 +83,7 @@ The package comes with types for TypeScript.
 
 ## JATOS
 
-JATOS works, but it sends about 14 MB on every visit if the package is among the files of your study. Load the package
+JATOS works, but it sends 14 to 16 MB on every visit if the package is among the files of your study. Load the package
 from a CDN instead.
 
 ## Sites with a Content-Security-Policy

@@ -187,6 +187,9 @@ Every other row is one possible next trial. So row `n` may use rows 1 to `min(n 
 participant learns from, such as a reward, must be a design variable. Trials without a response are left out, so row `n`
 is not always trial number `n`.
 
+If a model has hidden states, such as attentive and guessing, write their recursion by hand: `hmm_marginal()` is very
+slow here.
+
 ## Mistakes that are easy to make
 
 `ado.preload()` finds many of them before the first participant does. It compiles the program, checks that `log_lik` and
