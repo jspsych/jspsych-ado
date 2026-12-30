@@ -5,7 +5,6 @@ const OPTIONS = {
   "sampler.": ["chains", "warmup", "samples"],
   "responses.": ["min", "max", "steps"],
 };
-const RESERVED = ["N", "y", "answered"];
 
 const isCount = (x) => Number.isInteger(x) && x > 0;
 const isNumeric = (x) =>
@@ -19,10 +18,7 @@ export function checkConfig(jsPsych, config) {
   };
   const only = (path, object) => {
     const known = OPTIONS[path];
-    need(
-      object && typeof object === "object",
-      `\`${path.slice(0, -1)}\` must be an object, such as { ${known[0]}: ... }.`,
-    );
+    need(Object(object) === object, `\`${path.slice(0, -1)}\` must be { ${known[0]}: ... }.`);
     for (const name of Object.keys(object))
       need(known.includes(name), `there is no option ${path}${name}; use ${known.join(", ")}.`);
   };
@@ -94,15 +90,12 @@ export function checkConfig(jsPsych, config) {
   // Numbers, true/false and lists of numbers are sent to the model; text, such as the name of an image, is not.
   const variables = Object.keys(grid[0]).filter((name) => grid.some((d) => isNumeric(d[name])));
   for (const name of variables) {
-    need(
-      !RESERVED.includes(name) && !(name in data),
-      `a design variable cannot be called ${name}: the model's data already has that name.`,
-    );
+    need(!(name in data), `${name} is in \`data\` and in \`designs\`.`);
     const bad = grid.find((design) => !isNumeric(design[name]));
     need(!bad, `no number for ${name}, but ${bad?.[name]}, in the design ${JSON.stringify(bad)}`);
   }
-  for (const name of RESERVED)
-    need(!(name in data), `\`data\` cannot contain ${name}; the library fills it in.`);
+  for (const name of ["N", "y", "answered"])
+    need(!(name in data || variables.includes(name)), `the library sets ${name}; remove yours.`);
 
   return {
     settings: { model, designs, responses, data, stop, sampler, strategy, seed, label },

@@ -820,9 +820,9 @@ test("refused: mistakes in the options", async () => {
     [{ designs: {} }, /`designs` must be/],
     [{ designs: [{ x: 5 }, { X: 5 }] }, /no number for x, but undefined, in .* \{"X":5\}/],
     [{ designs: { x: [Math.log(0), 1] } }, /no number for x, but -Infinity/],
-    [{ designs: { x: [1, 2], y: [0, 1] } }, /cannot be called y/],
-    [{ data: { x: 3 } }, /cannot be called x/],
-    [{ data: { y: [0, 1] } }, /`data` cannot contain y/],
+    [{ designs: { x: [1, 2], y: [0, 1] } }, /the library sets y; remove yours/],
+    [{ data: { x: 3 } }, /x is in `data` and in `designs`/],
+    [{ data: { y: [0, 1] } }, /the library sets y; remove yours/],
   ])
     assert.match(String(await verdict({}, options)), message);
 });

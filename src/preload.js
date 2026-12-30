@@ -5,17 +5,15 @@ export const VERSION = "0.4.0";
 export const failure = (title, error) =>
   `<p>${title}</p><pre style="text-align:left;white-space:pre-wrap">${error.message.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`)}</pre>`;
 
-export function makePreloadPlugin(
-  jsPsych,
-  ready,
-  { message = "<p>Preparing the experiment&hellip;</p>" } = {},
-) {
-  return class AdoPreloadPlugin {
-    static info = { name: "ado-preload", version: VERSION, parameters: {}, data: {} };
+const message = { default: "<p>Preparing the experiment&hellip;</p>" };
+
+export const makePreloadPlugin = (jsPsych, ready) =>
+  class AdoPreloadPlugin {
+    static info = { name: "ado-preload", version: VERSION, parameters: { message }, data: {} };
     // Returns a promise instead of calling finishTrial(), which could end a later trial if this one was cut short.
     async trial(display, trial, on_load, simulated) {
       const running = jsPsych.getCurrentTrial();
-      display.innerHTML = message;
+      display.innerHTML = trial.message;
       on_load();
       try {
         await ready(simulated);
@@ -31,4 +29,3 @@ export function makePreloadPlugin(
       return this.trial(jsPsych.getDisplayElement(), trial, on_load, true);
     }
   };
-}

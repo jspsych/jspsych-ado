@@ -225,7 +225,7 @@ export function createADO(jsPsych, config) {
       return new Update((resolve) => resolve(update(response))); // Update.resolve() is wrong in Safari 26
     },
     ready,
-    preload: (options) => ({ type: makePreloadPlugin(jsPsych, ready, options) }),
+    preload: (options) => ({ ...options, type: makePreloadPlugin(jsPsych, ready) }),
 
     simulate(parameters, respond = (y) => ({ response: y })) {
       // Finer than `steps`, so that small noise has its true size.
