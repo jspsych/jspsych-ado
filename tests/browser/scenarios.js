@@ -202,9 +202,8 @@ export async function model_errors() {
   const jsPsych = initJsPsych();
   const ado = make(jsPsych, { model: code.replace("real<lower=0> k;", "real<lower=0> k") });
   await jsPsych.run([ado.preload(), choice(ado)]);
-  const message = /Ill-formed[^]*real<lower=0> k /;
-  says(screen(), message);
-  says(jsPsych.data.get().values()[0].ado_error, message);
+  says(screen(), /Ill-formed[^]*real<lower=0> k /);
+  says(jsPsych.data.get().values()[0].ado_error, /^error: Syntax error[^]*real<lower=0> k /);
 }
 
 /** A mistake in the experiment gives an instruction, not a wrong design, and the data are still delivered. */

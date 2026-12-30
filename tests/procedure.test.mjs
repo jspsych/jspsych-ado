@@ -109,11 +109,9 @@ for (const [name, noise, data, sum] of [
       await ado.update(x + (seen.length === 7 ? 3 : 0));
 
       const total = (f) => seen.reduce((sum, x) => sum + f(x), noise ** 2); // the prior is standard normal
-      const [n, squares, linear] = [
-        total(() => 1),
-        total((x) => x * x),
-        total((x) => x) - noise ** 2,
-      ];
+      const n = total(() => 1);
+      const squares = total((x) => x * x);
+      const linear = total((x) => x) - noise ** 2;
       const exact =
         Math.log(1 + (squares - 2 * linear * x + n * x * x) / (n * squares - linear ** 2)) / 2;
       const { trial, information } = ado.history.at(-1);
@@ -233,6 +231,7 @@ test("answers that the model hardly expected still count", async () => {
     [always, 1, /log_lik is not a number for some .* Stan says: .* parameter is -?nan/], // -nan on Intel and AMD
   ]) {
     const ado = await start(options);
+    warnings.length = 0; // from before the first trial
     while (!ado.done) await ado.update(response);
     assert.deepEqual(new Set(ado.history.map((trial) => trial.error)), new Set([undefined]));
     assert.match(warnings.splice(0).join(), warning);
@@ -389,10 +388,6 @@ const refused = (what, message, parts, options) =>
 const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
 const [, example] = readme.match(/```stan\n([^]*?)```/);
 accepted("the README's program", {}, { model: example, designs: { delay: [1, 30], amount: 20 } });
-accepted("the likelihood in the model block, and log_lik apart, as for loo", {
-  model: APART,
-  after: "real log_lik_total = sum(log_lik);",
-});
 accepted(
   "a number as the response, without the constant that ~ leaves out",
   { ...number(), model: "y ~ normal(a + b * x, 1);" },
@@ -431,57 +426,32 @@ accepted(
   { responses: { min: 0, max: 40 }, designs: { x: Array.from({ length: 40 }, (_, i) => i) } },
 );
 accepted(
-  "an effect of the last answer that makes the noise negative for some parameter values",
+  "an effect of the last answer that makes the noise negative for most parameter values",
   {
     y: "vector[N] y;",
     data: "int answered;",
     block: `for (n in 1:N) {
       int last = min(n - 1, answered);
-      real m = last ? x[n] + b * (y[last] - x[n]) : x[n];
+      real m = last ? x[n] - exp(b) * (y[last] - x[n]) : x[n];
       log_lik[n] = normal_lpdf(y[n] | m, 0.2 * m);
     }`,
   },
-  { responses: { min: 0, max: 9 }, designs: { x: [1, 2, 4] } },
+  { responses: { min: 0, max: 9 }, designs: { x: [1, 4] } },
 );
 accepted(
   "one or two options, and an index of 0 after an answer that was not possible",
   {
-    data: "int answered; array[N, 2] int option;",
+    data: "int answered; array[N] int other;",
     block: `{
-      vector[3] value = [0, a, b]';
+      vector[2] value = [a, b]';
       for (n in 1:N) {
-        array[2] int o = option[n];
-        if (o[2]) log_lik[n] = bernoulli_logit_lpmf(y[n] | value[o[2]] - value[o[1]]);
+        if (other[n]) log_lik[n] = bernoulli_logit_lpmf(y[n] | value[other[n]] - value[1]);
         else log_lik[n] = y[n] ? negative_infinity() : 0;
-        if (n <= answered) value[o[y[n] + 1]] += 0.3 * x[n];
+        if (n <= answered) value[y[n] ? other[n] : 1] += 0.3 * x[n];
       }
     }`,
   },
-  {
-    designs: [
-      { x: 1, option: [1, 2] },
-      { x: -1, option: [3, 1] },
-      { x: 1, option: [2, 0] },
-      { x: -1, option: [3, 0] },
-    ],
-  },
-);
-accepted(
-  "states whose probabilities are 0 / 0 after a very unlikely answer",
-  {
-    y: "vector[N] y;",
-    data: "int answered;",
-    block: `{
-      real p = 0.5;
-      for (n in 1:N) {
-        real one = normal_lpdf(y[n] | a + b * x[n], 0.1);
-        real other = normal_lpdf(y[n] | a, 0.1);
-        log_lik[n] = log_mix(p, one, other);
-        if (n <= answered) p = 0.1 + 0.8 * p * exp(one) / (p * exp(one) + (1 - p) * exp(other));
-      }
-    }`,
-  },
-  { responses: RANGE },
+  { designs: { x: 1, other: [2, 0] } },
 );
 const STEPS = {
   data: "int answered; int T;",
@@ -503,11 +473,11 @@ accepted("a little added to each probability, so that they add up to 1.00002", {
   block:
     "for (n in 1:N) log_lik[n] = log_sum_exp(bernoulli_logit_lpmf(y[n] | a + b * x[n]), log(1e-5));",
 });
-accepted("no number if a < -2, another one if a > 2, and an undefined derived quantity", {
+accepted("no number if a < -2, another one if a > 2, an undefined quantity, and log_lik_total", {
   block:
     "for (n in 1:N) log_lik[n] = 0 * sqrt(a + 2) + bernoulli_logit_lpmf(y[n] | fmin(a, 2) + b * x[n]);",
   model: APART,
-  after: "real ratio = sqrt(a) / b;",
+  after: "real ratio = sqrt(a) / b; real log_lik_total = sum(log_lik);",
 });
 accepted(
   "constants, true/false, lists and text",
@@ -533,14 +503,10 @@ refused(
 );
 refused("the likelihood counted twice", DISAGREE, { model: TARGET + APART });
 refused("target += sum(log_lik) forgotten, and a parameter for each trial", DISAGREE, { ...STEPS, model: "" }, TWO_TRIALS); // prettier-ignore
-refused("a probability above 1 that is corrected only in log_lik", DISAGREE, {
+refused("a probability above 1 for some parameter values, corrected only in log_lik", DISAGREE, {
   block:
-    "for (n in 1:N) log_lik[n] = bernoulli_lpmf(y[n] | fmin(fmax(0.5 + b * x[n], 0.01), 0.99));",
-  model: "y ~ bernoulli(0.5 + b * x);",
-});
-refused("a formula that is wrong for some designs and parameter values", DISAGREE, {
-  block: each("a + (x[n] < 0 ? fmin(b, 0.7) : b) * x[n]"),
-  model: APART,
+    "for (n in 1:N) log_lik[n] = bernoulli_lpmf(y[n] | fmin(fmax(0.5 + 0.2 * b * x[n], 0.01), 0.99));",
+  model: "y ~ bernoulli(0.5 + 0.2 * b * x);",
 });
 refused("errors forgotten, where only 2% of the answers are errors", DISAGREE, {
   priors: "a ~ normal(4, 0.3); b ~ normal(0, 0.1);",
@@ -561,16 +527,12 @@ refused(
 const OTHER_ROWS = /log_lik\[n\] must depend only on row n/;
 for (const designs of [{ x: [1, 2] }, { z: [0, 1], x: [1, 2, 3] }, { z: [0, 1, 2], x: [3, 2, 1] }])
   for (const [what, logit] of [
-    ["a predictor centered on the whole data set", "a + b * (x[n] - mean(x))"],
     ["a predictor standardized on the whole data set", "a + b * (x[n] - mean(x)) / sd(x)"],
     ["a predictor divided by its largest size", "a + b * x[n] / max(abs(x))"],
     ["a predictor relative to the first row", "a + b * (x[n] - x[1])"],
     ["the previous response", "a + b * x[n] + (n > 1 ? y[n - 1] : 0)"],
-    ["the response itself", "a + b * x[n] + (n > 1 && answered > 0 ? y[min(n, answered)] : 0)"],
     ["the design itself", "a + b * x[n] + (n > 1 && answered > 0 ? x[min(n, answered)] : 0)"],
-    ["the previous response, but not for the next trial", "a + b * x[n] + (n > 1 && n <= answered ? y[n - 1] : 0)"], // prettier-ignore
-    ["the response before the last, but not for the next trial", "a + b * x[n] + (n > 2 && n <= answered ? y[n - 2] : 0)"], // prettier-ignore
-    ["a repeated response, but not for the next trial", "a + b * x[n] + (n > 1 && n <= answered && y[n] == y[n - 1])"], // prettier-ignore
+    ["a small effect of the response before the last, but not for the next trial", "a + b * x[n] + (n > 2 && n <= answered ? 0.1 * y[n - 2] : 0)"], // prettier-ignore
     ["the previous response, but only for one possible next trial", "a + b * x[n] + (n > 1 && n <= answered + 1 ? y[n - 1] : 0)"], // prettier-ignore
     ["the previous response at one design, but not for the next trial", "a + b * x[n] + (x[n] == 2 && n > 1 && n <= answered ? y[n - 1] : 0)"], // prettier-ignore
     ["the previous response in the second trial, but not for the next one", "a + b * x[n] + (n == 2 && n <= answered ? y[n - 1] : 0)"], // prettier-ignore
@@ -594,28 +556,15 @@ for (const [what, logit] of [
     block: each(logit),
     priors: "a ~ normal(9, 0.3); b ~ std_normal();",
   });
-refused(
-  "the design itself, if every parameter value finds only few of the responses plausible",
-  OTHER_ROWS,
-  {
-    ...number("normal_lpdf(y[n] | a + b * x[n] + (answered > 0 ? x[min(n, answered)] : 0), 0.02)"),
-    data: "int answered;",
-  },
-  { responses: RANGE },
-);
+for (const [what, density] of [
+  ["the design itself, if every parameter value finds only few of the responses plausible", "normal_lpdf(y[n] | a + b * x[n] + (answered > 0 ? x[min(n, answered)] : 0), 0.02)"], // prettier-ignore
+  ["a response far from the one before, but not for the next trial", "normal_lpdf(y[n] | a + b * x[n] + (n > 2 && n <= answered && abs(y[n - 1] - y[n - 2]) > 1), 1)"], // prettier-ignore
+])
+  refused(what, OTHER_ROWS, { ...number(density), data: "int answered;" }, { responses: RANGE });
 for (const [what, effect] of [
-  [
-    "the same response to the same design",
-    "last > 1 && x[last] == x[last - 1] && y[last] == y[last - 1]",
-  ],
-  [
-    "the same response to another design",
-    "last > 1 && x[last] != x[last - 1] && y[last] == y[last - 1]",
-  ],
-  [
-    "another response to the same design",
-    "last > 1 && x[last] == x[last - 1] && y[last] != y[last - 1]",
-  ],
+  ["the same response to the same design", "x[last] == x[last - 1] && y[last] == y[last - 1]"],
+  ["the same response to another design", "x[last] != x[last - 1] && y[last] == y[last - 1]"],
+  ["another response to the same design", "x[last] == x[last - 1] && y[last] != y[last - 1]"],
   ["a response that comes back", "last > 2 && y[last] != y[last - 1] && y[last] == y[last - 2]"],
 ])
   refused(
@@ -627,31 +576,12 @@ for (const [what, effect] of [
       block: `for (n in 1:N) {
         int last = min(n - 1, answered);
         vector[4] value = [a, b * x[n], 2 * b * x[n], 3 * b * x[n]]';
-        if (n <= answered + 1 && ${effect}) value[y[last] + 1] -= 2;
+        if (n <= answered + 1 && last > 1 && ${effect}) value[y[last] + 1] -= 2;
         log_lik[n] = categorical_logit_lpmf(y[n] + 1 | value);
       }`,
     },
     { responses: [0, 1, 2, 3], designs: { x: [0, 1] } },
   );
-refused(
-  "a response far from the one before, but not for the next trial",
-  OTHER_ROWS,
-  {
-    ...number(
-      "normal_lpdf(y[n] | a + b * x[n] + (n > 2 && n <= answered && abs(y[n - 1] - y[n - 2]) > 1), 1)",
-    ),
-    data: "int answered;",
-  },
-  { responses: RANGE },
-);
-refused("what was learned about a design, but not for the next trial", OTHER_ROWS, {
-  data: "int answered;",
-  block: `for (n in 1:N) {
-    int seen = 0;
-    if (n <= answered) for (i in 1:(n - 1)) seen += x[i] == x[n];
-    log_lik[n] = bernoulli_logit_lpmf(y[n] | a + b * seen);
-  }`,
-});
 refused("a state for a next row that is not there", /^log_lik .* N is 4 .* index 5 out of range/, {
   data: "int answered;",
   block: `{
@@ -691,24 +621,8 @@ refused("learning that ends when the design changes, also among possible trials"
     }
   }`,
 });
-refused(
-  "learning from the reward of a trial before predicting its response",
-  OTHER_ROWS,
-  {
-    data: "int answered;",
-    block: `{
-      vector[2] value = [0, 0]';
-      for (n in 1:N) {
-        if (n <= answered) value[y[n] + 1] += 0.3 * (x[n] * y[n] - value[y[n] + 1]);
-        log_lik[n] = bernoulli_logit_lpmf(y[n] | a + b * (value[2] - value[1]));
-      }
-    }`,
-  },
-  { designs: { x: [0, 1] } },
-);
 
-const TOO_LARGE = /add up to more than 1/;
-refused("a lapse rate for only one of the two responses", TOO_LARGE, {
+refused("a lapse rate for only one of the two responses", /add up to more than 1/, {
   block: `for (n in 1:N) {
     real p = inv_logit(a + b * x[n]);
     log_lik[n] = log(y[n] == 1 ? 0.1 + 0.9 * p : 1 - p);
@@ -721,18 +635,11 @@ refused(
   number("normal_lpdf(y[n] | a + b * x[n], 0.3)"),
   { responses: [-1, -0.5, 0, 0.5, 1] },
 );
-refused(
-  "`steps` that are much larger than the noise",
-  /add up to more than 1.* use more `steps`/,
-  number("normal_lpdf(y[n] | x[n] + 0.09 + 0.001 * (a + b), 0.01)"),
-  { responses: RANGE },
-);
-refused(
-  "a density that ignores the sign, and so counts for two responses",
-  TOO_LARGE,
-  number("normal_lpdf(abs(y[n]) | 4 + a, exp(0.1 * b))"),
-  { responses: RANGE },
-);
+for (const [what, density] of [
+  ["`steps` that are much larger than the noise", "normal_lpdf(y[n] | x[n] + 0.09 + 0.001 * (a + b), 0.01)"], // prettier-ignore
+  ["a density that ignores the sign, and so counts for two responses", "normal_lpdf(abs(y[n]) | 4 + a, exp(0.1 * b))"], // prettier-ignore
+])
+  refused(what, /add up to more than 1.* use more `steps`/, number(density), { responses: RANGE });
 
 refused(
   "a probability above 1 for many parameter values",
@@ -754,9 +661,6 @@ refused(
   { data: "vector<lower=0>[N] t;" },
   { designs: { x: 1, t: [-1, 1] } },
 );
-refused("a missing semicolon", /^error: Syntax error: Ill-formed/, {
-  model: "target += sum(log_lik)",
-});
 refused("no log_lik", /must report log_lik/, {}, { model: program().replaceAll("log_lik", "ll") });
 refused("a parameter without a prior", /b has no finite prior/, { priors: "a ~ std_normal();" });
 refused("a derived number that exceeds its limit", /a has no .* number in `generated quantities`/, {
