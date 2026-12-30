@@ -13,7 +13,7 @@
   const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
 
   const ado = createADO(jsPsych, {
-    model: models.hyperbolic,
+    model: models.hyperbolic, // or your own: see ../risky_choice/
     designs: {
       t_ss: 0,
       t_ll: [2, 4, 8, 12, 26, 52, 104], // weeks

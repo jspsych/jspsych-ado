@@ -146,7 +146,7 @@ model {
 }
 ```
 
-After each response the program is fitted to the trials so far. Then it gives the probability of every response to every design, which shows how much each design can teach.
+After each response the program is fitted to the trials so far. Then it gives the probability of every response to every design, which shows how much each design can teach. The demo [`risky_choice`](https://github.com/jspsych/jspsych-ado/blob/main/demos/risky_choice/index.html) shows step by step how an experiment uses a program of its own.
 
 - Every parameter needs a prior: the first design is chosen from the priors alone. The number of parameters must not change during a session: if there is one for each trial, pass the number of trials as `data`.
 - `log_lik[n]` depends on trial `n` and the parameters only, so no `mean(delay)`. If your model learns from earlier trials, declare `int<lower=0> answered` in `data`: rows 1 to `answered` are the answered trials, in order, and every other row is one possible next trial. So row `n` may use rows 1 to `min(n - 1, answered)`. What is learned from, such as a reward, must be a design variable: trials without a response are left out, so row `n` need not be trial `n`.
