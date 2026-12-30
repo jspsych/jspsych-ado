@@ -1,18 +1,18 @@
 <!doctype html>
 <meta charset="utf-8" />
 <title>scenario</title>
+<script>
+  // A script that does not arrive becomes an error with its address.
+  addEventListener("error", (e) => e.target.src && Promise.reject(Error(e.target.src)), true);
+  const query = new URLSearchParams(location.search); // ?run=<scenario>&jspsych=<version>
+  document.write(`<script src="https://unpkg.com/jspsych@${query.get("jspsych")}"><\/script>`);
+</script>
+<script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response@2.1.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-call-function@2.1.0"></script>
 <body></body>
 <script type="module">
   import * as scenarios from "./scenarios.js";
-
-  const query = new URLSearchParams(location.search); // ?run=<scenario>&jspsych=<version>
-  const load = (file) =>
-    new Promise((resolve, reject) => {
-      const src = `https://unpkg.com/${file}`;
-      const onerror = () => reject(new Error(`${src} could not be loaded`));
-      const script = document.createElement("script");
-      document.head.append(Object.assign(script, { src, async: false, onload: resolve, onerror }));
-    });
 
   let clicks = 0; // of a participant who presses the two buttons in turn
   setInterval(() => {
@@ -21,14 +21,6 @@
   }, 30);
 
   try {
-    await Promise.all(
-      [
-        `jspsych@${query.get("jspsych")}`,
-        "@jspsych/plugin-html-button-response@2.1.0",
-        "@jspsych/plugin-html-keyboard-response@2.1.0",
-        "@jspsych/plugin-call-function@2.1.0",
-      ].map(load),
-    );
     await scenarios[query.get("run")]();
     window.outcome = "ok";
   } catch (error) {

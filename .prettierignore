@@ -1,11 +1,6 @@
 # Generated and vendored: never reformat.
-node_modules/
-package-lock.json
 core/stanli/
 tests/reference.json
 
 # The JOSS paper: LaTeX sources, and paper.md generated from them.
 paper/
-
-# Hand-written demo pages.
-*.html

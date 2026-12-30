@@ -1,6 +1,6 @@
 // Real pages in headless Chrome: the scenarios, every demo, and the published files. jsPsych and its plugins come from
 // unpkg, as in a real study.
-import test, { after, before, describe } from "node:test";
+import test, { after, describe } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -16,7 +16,6 @@ const read = (file) => readFileSync(join(root, file), "utf8");
 const { version } = JSON.parse(read("package.json"));
 const jspsych = JSON.parse(read("node_modules/jspsych/package.json")).version;
 
-const servers = [];
 /** Serve a folder as it is, on a port of its own (so each one is another origin); resolves to its address. */
 async function serve(folder) {
   const server = await preview({
@@ -26,19 +25,14 @@ async function serve(folder) {
     build: { outDir: "." },
     preview: { host: "127.0.0.1", port: 0, cors: true },
   });
-  servers.push(server);
+  after(() => server.close());
   return server.resolvedUrls.local[0];
 }
 
-let browser, here;
-before(async () => {
-  browser = await puppeteer.launch({ args: process.env.CI ? ["--no-sandbox"] : [] });
-  here = await serve(root);
-});
-after(async () => {
-  await browser.close();
-  await Promise.all(servers.map((server) => server.close()));
-});
+const args = process.env.CI ? ["--no-sandbox"] : [];
+const browser = await puppeteer.launch({ args, pipe: true }); // pipe: Chrome ends when this process does
+after(() => browser.close());
+const here = await serve(root);
 
 /** Open a page, wait until it sets window.outcome, and expect "ok" and no errors. */
 async function passes(address, prepare) {
@@ -101,14 +95,7 @@ test("one version number everywhere", () => {
 test("the published files", async (t) => {
   const folder = mkdtempSync(join(tmpdir(), "jspsych-ado-"));
   t.after(() => rmSync(folder, { recursive: true }));
-  execFileSync("npm", [
-    "install",
-    "--prefix",
-    folder,
-    "--install-links",
-    "--legacy-peer-deps",
-    root,
-  ]);
+  execFileSync("npm", ["install", "-C", folder, "--install-links", "--legacy-peer-deps", root]);
 
   await t.test("the README's first example, opened as a file, loads them from a CDN", async () => {
     const [, page] = read("README.md").match(/```html\n([\s\S]*?)```/);

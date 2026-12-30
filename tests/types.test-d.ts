@@ -1,4 +1,4 @@
-// Checked by `npm run typecheck`, never run: a study in TypeScript that uses every option and every property once.
+// Checked by `npm run check`, never run: a study in TypeScript that uses every option and every property once.
 import { initJsPsych } from "jspsych";
 import { createADO, models } from "jspsych-ado";
 

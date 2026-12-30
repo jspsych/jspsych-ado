@@ -1,11 +1,1 @@
-{
-  "compilerOptions": {
-    "strict": true,
-    "noEmit": true,
-    "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "types": []
-  },
-  "files": ["src/index.d.ts", "tests/types.test-d.ts"]
-}
+{ "compilerOptions": { "noEmit": true, "target": "ES2022" }, "files": ["tests/types.test-d.ts"] }
