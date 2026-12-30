@@ -1,5 +1,5 @@
-// The numbers behind the chart on the first page: 200 simulated participants answer 40 questions
-// each, once adaptive and once random. Run `node scripts/precision.mjs` (a few minutes) to write them again.
+// The numbers behind the chart on the first page: 1,000 simulated participants answer 40 questions
+// each, once adaptive and once random. Run `node scripts/precision.mjs` (about 15 minutes) to write them again.
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -7,8 +7,9 @@ import { createADO, models } from "../../src/index.js";
 import "../../tests/node_worker.mjs";
 
 const model = readFileSync(fileURLToPath(models.hyperbolic), "utf8");
-const PARTICIPANTS = 200;
+const PARTICIPANTS = 1000;
 const PROCESSES = 4;
+const BATCH = 20; // participants for one process, because Node's memory grows with every fit
 const TRIALS = 40;
 
 /** What 80 dollars in 30 days are worth today to somebody with this discount rate. */
@@ -59,21 +60,25 @@ async function session(participant, strategy) {
   return ado.history.map(({ estimate }) => Math.abs(worth(estimate.log_k.mean) - worth(log_k)));
 }
 
-const part = process.argv[2];
-if (part) {
+const first = process.argv[2];
+if (first) {
   const errors = { ado: [], random: [] };
-  for (let i = +part; i < PARTICIPANTS; i += PROCESSES)
+  for (let i = +first; i < +first + BATCH; i++)
     for (const strategy of ["ado", "random"]) errors[strategy].push(await session(i, strategy));
   process.stdout.write(JSON.stringify(errors));
 } else {
-  const parts = await Promise.all(
-    Array.from({ length: PROCESSES }, async (_, i) => {
-      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), `${i}`], {
+  const parts = [];
+  let next = 0;
+  const work = async () => {
+    while (next < PARTICIPANTS) {
+      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), `${next}`], {
         stdio: ["ignore", "pipe", "inherit"],
       });
-      return JSON.parse((await child.stdout.toArray()).join(""));
-    }),
-  );
+      next += BATCH;
+      parts.push(JSON.parse((await child.stdout.toArray()).join("")));
+    }
+  };
+  await Promise.all(Array.from({ length: PROCESSES }, work));
   const mean = (strategy) =>
     Array.from({ length: TRIALS }, (_, trial) => {
       const errors = parts.flatMap((p) => p[strategy].map((session) => session[trial]));

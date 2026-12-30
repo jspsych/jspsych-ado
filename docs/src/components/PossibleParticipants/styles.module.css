@@ -1,0 +1,374 @@
+.figure {
+  --waits: var(--ifm-color-primary);
+  --takes: var(--jspsych-orange-dark);
+  --quiet: var(--ifm-color-content-secondary);
+  container-type: inline-size;
+  break-inside: avoid;
+  margin: 1.5rem 0 2.5rem;
+  overflow: hidden;
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: 16px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+[data-theme="dark"] .figure {
+  --waits: var(--ifm-color-primary-darkest);
+  --takes: var(--jspsych-orange-bright);
+}
+
+.figure figcaption {
+  padding: 1rem 1.25rem 0.6rem;
+  font-size: 0.95rem;
+  text-wrap: pretty;
+}
+
+.figure b {
+  color: var(--ifm-heading-color);
+  font-weight: 600;
+}
+
+.figure p {
+  margin: 0;
+  color: var(--quiet);
+  line-height: 1.4;
+}
+
+/* Always as high as three answers, or the pile would jump when one is added. */
+.rows {
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+  margin: 0;
+  padding: 0;
+}
+
+.rows li,
+.turn {
+  display: grid;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0.35rem 1.25rem;
+}
+
+.turn {
+  padding-block: 1rem 0.8rem;
+  background-color: var(--ifm-background-surface-color);
+  border-top: 1px solid var(--ifm-color-emphasis-200);
+}
+
+/* The mark of an answer, as in the piles. */
+.figure i {
+  display: inline-block;
+  forced-color-adjust: none;
+  print-color-adjust: exact;
+  width: 10px;
+  height: 10px;
+  margin: 0 0.45rem 0 0.3rem;
+  background-color: var(--ifm-color-emphasis-300);
+  border-radius: 50%;
+}
+
+.figure i.takes {
+  border-radius: 0;
+  rotate: 45deg;
+  scale: 0.84;
+}
+
+.figure .waits {
+  fill: var(--waits);
+  background-color: var(--waits);
+}
+
+.figure .takes {
+  fill: var(--takes);
+  background-color: var(--takes);
+}
+
+.figure svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  fill: var(--quiet);
+  font-size: 13px;
+  text-anchor: middle;
+}
+
+.figure path {
+  stroke: var(--ifm-color-emphasis-300);
+}
+
+/* The range of 95%: a line under the dots, and beside the sentence. */
+.figure path.range {
+  stroke: var(--ifm-heading-color);
+  stroke-width: 3;
+}
+
+.figure i.range {
+  width: 1rem;
+  height: 3px;
+  margin-left: 0;
+  vertical-align: middle;
+  background-color: var(--ifm-heading-color);
+  border-radius: 0;
+}
+
+.figure rect {
+  x: calc(var(--side) * -0.5px);
+  y: calc(var(--side) * -0.5px);
+  width: calc(var(--side) * 1px);
+  height: calc(var(--side) * 1px);
+  rx: calc(var(--side) * 0.5px);
+}
+
+.figure rect.takes {
+  rx: 0;
+  rotate: 45deg;
+  scale: 0.84;
+}
+
+.figure rect.gone {
+  fill: var(--quiet);
+  rx: calc(var(--side) * 0.5px);
+  scale: 0.42;
+}
+
+.ask {
+  display: grid;
+  align-content: end;
+  gap: 0.5rem;
+}
+
+/* An option: the mark, and beside it the text. */
+.ask > :not(.wide) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+}
+
+.figure button {
+  padding: 0.45rem 0.5rem 0.45rem 0.35rem;
+  color: var(--ifm-heading-color);
+  background-color: var(--ifm-background-color);
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 8px;
+  font: inherit;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.figure [aria-disabled="true"] {
+  cursor: default;
+}
+
+.figure [data-given="true"] {
+  border-color: var(--ifm-heading-color);
+}
+
+/* Not after a tap, or the button would look chosen at the next question. */
+@media (hover: hover) {
+  .figure button[aria-disabled="false"]:hover {
+    border-color: var(--quiet);
+  }
+
+  .figure .start:hover {
+    background-color: var(--ifm-color-primary-dark);
+  }
+}
+
+.figure [data-given="false"] {
+  opacity: 0.45;
+}
+
+/* "Your turn", like the button of the experiment on the first page. */
+.figure .start {
+  display: block;
+  padding-block: 0.6rem;
+  color: #fff;
+  background-color: var(--ifm-color-primary);
+  border-color: var(--ifm-color-primary);
+  font-weight: 600;
+  text-align: center;
+}
+
+[data-theme="dark"] .figure .start {
+  color: #0c120f;
+}
+
+/* It has the focus only so that the next key press continues from here. */
+.ask [tabindex] {
+  outline: none;
+}
+
+.figure small {
+  grid-column: 2;
+  color: var(--quiet);
+  font-size: 0.8rem;
+}
+
+.figure .ratings {
+  height: 3.2rem;
+  /* The middle of the slider's handle does not reach the ends. */
+  margin-inline: 8px;
+  width: calc(100% - 16px);
+}
+
+.ratings path {
+  stroke: var(--quiet);
+  stroke-opacity: 0.75;
+  stroke-width: 0.7;
+}
+
+/* The questions among which the library would choose. */
+.ratings .good {
+  stroke: var(--ifm-heading-color);
+  stroke-opacity: 1;
+}
+
+.ratings .chosen {
+  stroke: var(--ifm-color-primary);
+  stroke-opacity: 1;
+  stroke-width: 1;
+}
+
+.ask input {
+  display: block;
+  width: 100%;
+  margin: 0.2rem 0 0;
+  accent-color: var(--ifm-color-primary);
+}
+
+.status {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2rem;
+  margin-top: 0.4rem;
+}
+
+.figure .status button {
+  flex: none;
+  padding: 0.3rem 0.7rem;
+}
+
+@container (width < 35rem) {
+  .ask {
+    grid-template-columns: 1.1fr 1fr; /* "$80 in 3 months" is the longer one */
+    align-content: start;
+    min-height: 5.2rem;
+    margin-bottom: 1rem; /* or the dots would jump into the buttons */
+  }
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+
+  .rows li,
+  .turn,
+  .figure figcaption {
+    padding-inline: 0.8rem;
+  }
+
+  .status {
+    flex-wrap: wrap;
+  }
+
+  .status p {
+    flex-basis: 100%;
+    min-height: 2.8em; /* two lines */
+  }
+}
+
+@container (width < 20rem) {
+  .ask {
+    grid-template-columns: 1fr;
+    min-height: 9.1rem;
+  }
+
+  .rows p {
+    min-height: 2.8em;
+  }
+}
+
+/* The letters shrink and grow with the pile. */
+@container (width < 43rem) {
+  .figure text {
+    font-size: 17px;
+  }
+}
+
+@container (width >= 55rem) {
+  .figure text {
+    font-size: 10px;
+  }
+}
+
+@container (width >= 35rem) {
+  .rows li,
+  .turn {
+    grid-template-columns: 12.6rem 1fr;
+    align-items: end;
+  }
+
+  .ask {
+    min-height: 9.1rem; /* two buttons, or the pile would move when they go */
+  }
+
+  .rows p {
+    display: grid;
+    grid-template-columns: 1.2rem 1.4rem 1fr;
+  }
+
+  .rows i {
+    align-self: center;
+  }
+
+  .rows span {
+    grid-column: 3;
+    font-size: 0.85rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .figure .again {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rows li {
+    animation: appear 400ms;
+  }
+
+  .pile rect {
+    transition:
+      fill 120ms,
+      rx 250ms,
+      rotate 250ms,
+      scale 250ms,
+      x 400ms,
+      y 400ms,
+      width 400ms,
+      height 400ms;
+  }
+
+  .figure path.range {
+    transition:
+      translate 400ms,
+      scale 400ms;
+  }
+
+  .figure button {
+    transition:
+      border-color 130ms ease,
+      opacity 200ms ease;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

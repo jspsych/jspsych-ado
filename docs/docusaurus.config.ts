@@ -1,17 +1,32 @@
 import { cpSync, readFileSync } from "node:fs";
+import { dirname } from "node:path";
 import type { Config } from "@docusaurus/types";
 import { defineJspsychConfig } from "@jspsych/docusaurus-preset";
 import { themes } from "prism-react-renderer";
+import rehypeKatex from "rehype-katex";
+import remarkMath from "remark-math";
 import { version } from "../package.json";
 
 // The demos and the library that they load, served as they are in the repository.
 for (const folder of ["core", "demos", "src"])
   cpSync(`${__dirname}/../${folder}`, `${__dirname}/static/${folder}`, { recursive: true });
+// The style sheet and the fonts of the formulas.
+const katex = dirname(require.resolve("katex/dist/katex.min.css"));
+for (const part of ["katex.min.css", "fonts"])
+  cpSync(`${katex}/${part}`, `${__dirname}/static/katex/${part}`, { recursive: true });
+
+/** Browsers that translate a page would translate the formulas, too: I(d) becomes an identity card in German. */
+const keepFormulas = () =>
+  function keep(node: any) {
+    if (node.properties?.className?.includes("katex")) node.properties.translate = "no";
+    node.children?.forEach(keep);
+  };
 
 const read = (path: string) => readFileSync(`${__dirname}/../${path}`, "utf8");
 // The cache on the disk would keep showing the old text after a change in a file that is read like this.
 process.env.DOCUSAURUS_NO_PERSISTENT_CACHE = "true";
 const github = "https://github.com/jspsych/jspsych-ado";
+const baseUrl = "/jspsych-ado/";
 
 // The code colors of the other sites of the family, except for those that are too pale to read.
 const readable: Record<string, string> = {
@@ -32,7 +47,7 @@ const config: Config = defineJspsychConfig({
   title: "jspsych-ado",
   tagline: "Adaptive experiments that run entirely in the browser",
   url: "https://jspsych.github.io",
-  baseUrl: "/jspsych-ado/",
+  baseUrl,
   organizationName: "jspsych",
   projectName: "jspsych-ado",
   githubUrl: github,
@@ -43,6 +58,9 @@ const config: Config = defineJspsychConfig({
     sidebarPath: "./sidebars.ts",
     routeBasePath: "/",
     editUrl: `${github}/tree/main/docs/`,
+    // Formulas are LaTeX between $$ and $$. A single $ is money.
+    remarkPlugins: [[remarkMath, { singleDollarTextMath: false }]],
+    rehypePlugins: [rehypeKatex, keepFormulas],
   },
   navbar: {
     title: "jspsych-ado",
@@ -87,6 +105,7 @@ const config: Config = defineJspsychConfig({
     },
   },
   extraConfig: {
+    stylesheets: [`${baseUrl}katex/katex.min.css`],
     // What the repository already says is not written again: in the pages, %VERSION% is the version of the package,
     // %QUICK_START% the example of the README, which the tests run, %CHANGES% what is new in 0.4, and %FILE path% a file.
     markdown: {

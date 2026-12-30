@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import Link from "@docusaurus/Link";
 import useBaseUrl from "@docusaurus/useBaseUrl";
+import useBrokenLinks from "@docusaurus/useBrokenLinks";
 import CodeBlock from "@theme/CodeBlock";
 import Layout from "@theme/Layout";
 import TabItem from "@theme/TabItem";
@@ -57,6 +58,7 @@ model {
 
 export default function Home(): React.ReactElement {
   const [paused, setPaused] = useState(false);
+  useBrokenLinks().collectAnchor("precision"); // "How it works" links to it
   return (
     <Layout description="Adaptive design optimization for jsPsych: after every response, the participant's browser refits a Stan model and picks the next question.">
       <main data-paused={paused || undefined}>
@@ -94,15 +96,18 @@ export default function Home(): React.ReactElement {
           <div className={styles.column}>
             <h2>What happens after every answer</h2>
             <Loop />
+            <p className={styles.more}>
+              <Link to="/guides/how-it-works">Try it step by step, with the math</Link>
+            </p>
           </div>
         </section>
 
         <section className={styles.section}>
           <div className={styles.sideBySide}>
             <div>
-              <h2>14 adaptive questions do the work of 40 random ones</h2>
+              <h2 id="precision">14 adaptive questions do the work of 40 random ones</h2>
               <p>
-                We let 200 simulated participants, some patient and some not, choose between money
+                We let 1,000 simulated participants, some patient and some not, choose between money
                 now and more money later. After 14 adaptive questions, the estimates were as precise
                 as after 40 random questions from the same list.
               </p>

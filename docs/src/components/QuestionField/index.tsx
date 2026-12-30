@@ -136,6 +136,7 @@ export default function QuestionField({
     const start = () => {
       stop();
       const { clientWidth: width, clientHeight: height } = canvas;
+      if (!width || !height) return; // not laid out yet: the observer will call again
       const ratio = Math.min(2, devicePixelRatio);
       canvas.width = width * ratio;
       canvas.height = height * ratio;

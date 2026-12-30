@@ -159,10 +159,16 @@
   border-block: 1px solid var(--ifm-color-emphasis-200);
 }
 
+/* Below the text on the border of the loop. */
+.more {
+  margin: 3.25rem 0 0;
+}
+
 .section h2,
 .tinted h2,
 .band h2 {
   margin: 0;
+  scroll-margin-top: calc(var(--ifm-navbar-height) + 1.5rem);
   max-width: 28ch;
   font-size: clamp(1.6rem, 1.2rem + 1.7vw, 2.35rem);
   letter-spacing: -0.02em;
@@ -267,6 +273,7 @@
   padding: clamp(4rem, 3rem + 5vw, 7rem) 0;
   color: #dcefe4;
   background-color: #00683e;
+  --jspsych-orange-ink: var(--jspsych-orange-bright); /* the color of the focus */
 }
 
 .band h2 {

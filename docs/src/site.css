@@ -51,14 +51,12 @@ main :is(p, li, td, dd) a:is([class=""], :not([class])):hover {
   margin: 0.1rem 0 0.75rem;
 }
 
-.markdown math[display="block"] {
-  margin: 0 0 var(--ifm-paragraph-margin-bottom);
-  font-size: 1.2rem;
-}
-
 /* Docusaurus draws these as blue notes. */
 .markdown details {
   --docusaurus-details-decoration-color: var(--ifm-color-primary);
+  --ifm-code-background: inherit;
+  --ifm-link-color: inherit;
+  --ifm-link-hover-color: inherit;
   color: inherit;
   background-color: var(--ifm-background-surface-color);
   border-color: var(--ifm-color-emphasis-300);
@@ -76,4 +74,40 @@ main :is(p, li, td, dd) a:is([class=""], :not([class])):hover {
 
 .markdown td:has(code) {
   min-width: 10.5rem;
+}
+
+.markdown td .katex {
+  white-space: nowrap;
+}
+
+/* Or a line could begin with the comma after a formula, or end with the bracket before it. */
+:not(.katex-display) > .katex .base {
+  display: inline;
+}
+
+:not(.katex-display) > .katex .strut {
+  display: none;
+}
+
+/* With large letters, a long formula scrolls, not the page. The padding keeps its letters whole. */
+.katex-display {
+  margin-bottom: 0.6em;
+  padding-block: 0.1em 0.4em;
+  overflow: auto hidden;
+}
+
+/* The longest formula fits a window of 320 px. */
+@media (width < 375px) {
+  .katex-display {
+    font-size: 0.84em;
+  }
+}
+
+/* The oranges of the theme have less than 3 to 1 on a light background. */
+:root[data-theme="light"] {
+  --jspsych-orange-dark: #dc720c;
+}
+
+:focus-visible {
+  outline-color: var(--jspsych-orange-ink);
 }
