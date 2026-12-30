@@ -1,0 +1,196 @@
+---
+title: Getting started
+description: Build a complete adaptive experiment in one HTML file, step by step.
+---
+
+import Demo from "@site/src/components/Demo";
+
+# Getting started
+
+On this page you will build a small but complete adaptive experiment, one piece at a time. The participant chooses
+between money now and more money later. After every choice, their browser updates what it knows about them and picks one
+of the most informative questions to ask next.
+
+**What you need:** a text editor and a current browser. There is nothing to install and no server to set up. If you have
+never made a jsPsych experiment, spend half an hour with
+[jsPsych's own tutorial](https://www.jspsych.org/latest/tutorials/hello-world/) first.
+
+Three words come up everywhere:
+
+- A **design** is one question that you could ask. Here it is an amount of money now and the delay until a larger one.
+- A **parameter** is what you want to know about the participant. Here there are two: how fast money loses its value
+  with time, `k`, and how consistently the participant chooses, `tau`.
+- The **model** says how the parameters lead to a response. It is a program in [Stan](https://mc-stan.org). On this page
+  you will use one that comes with the package.
+
+## Build the experiment
+
+<ol className="steps" role="list">
+<li>
+
+### Load jsPsych
+
+Create a file called `experiment.html`:
+
+```html
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<script src="https://unpkg.com/jspsych@8.5.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+<link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
+```
+
+This is the beginning of any jsPsych experiment: two lines for special characters and for phones, jsPsych itself, the
+plugin for your trials, and the style sheet. jspsych-ado needs jsPsych 8.4 or newer.
+
+</li>
+<li>
+
+### Import jspsych-ado
+
+```html
+<script type="module">
+  import { createADO, models } from "https://unpkg.com/jspsych-ado@%VERSION%/src/index.js";
+
+  const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData("csv") });
+
+  // The next steps go here.
+</script>
+```
+
+The package is a JavaScript module, so the script tag needs `type="module"`.
+
+Keep the version in the address. Without it, participants who come after a new release would run different code from
+those who came before, and your dataset would mix the two.
+
+</li>
+<li>
+
+### Choose a model and list the possible questions
+
+```js
+const ado = createADO(jsPsych, {
+  model: models.hyperbolic,
+  designs: {
+    t_ss: 0,
+    t_ll: [2, 7, 14, 30, 90, 180, 365],
+    r_ss: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75],
+    r_ll: 80,
+  },
+  stop: { trials: 40 },
+});
+```
+
+- **`model`** is the built-in model for choices like these, known as delay discounting. It has four design variables:
+  the delay and the amount of the smaller, sooner reward (`t_ss`, `r_ss`), and those of the larger, later one (`t_ll`,
+  `r_ll`).
+- **`designs`** gives the possible values of each. Every combination is a possible question, so there are 7 × 15 = 105
+  of them here. jspsych-ado never asks anything that is not on your list.
+- **`stop`** ends the adaptive part after 40 trials.
+
+As soon as the browser reaches this line, it starts to load and compile the model in the background.
+
+</li>
+<li>
+
+### Write the trial
+
+{/* prettier-ignore */}
+```js
+const choice = {
+  timeline: [
+    {
+      type: jsPsychHtmlButtonResponse,
+      // highlight-start
+      stimulus: () =>
+        `$${ado.design.r_ss} now, or $${ado.design.r_ll} in ${ado.design.t_ll} days?`,
+      // highlight-end
+      choices: ["Now", "Later"],
+      // highlight-next-line
+      on_finish: (data) => ado.update(data.response),
+    },
+  ],
+  // highlight-next-line
+  loop_function: () => !ado.done,
+};
+```
+
+This is an ordinary jsPsych trial in an ordinary loop. The highlighted lines make it adaptive:
+
+- **`ado.design`** is the question to ask now. Read it inside a function, as here, so that jsPsych looks it up when the
+  trial starts.
+- **`ado.update()`** takes the response, fits the model again, and chooses the next question. The response of this
+  plugin is the number of the button, 0 or 1, and the model reads 1 as "later".
+- **`ado.done`** becomes `true` after the last trial and ends the loop.
+
+</li>
+<li>
+
+### Run it
+
+```js
+jsPsych.run([ado.preload(), choice]);
+```
+
+`ado.preload()` is a trial that waits until the model is ready. On the first visit, that takes a few seconds, depending
+on the connection. In a real study, put your instructions before it, and participants will rarely have to wait.
+
+</li>
+</ol>
+
+## The whole file
+
+%QUICK_START%
+
+Save it and open it with a double-click. After 40 choices, you will see the data.
+
+Here is a shorter version with six questions, which you can answer right now:
+
+<Demo name="delay_discounting_tutorial" />
+
+## What the data look like
+
+`ado.update()` adds these columns to the row that jsPsych saves for the trial. The values are from a simulated
+participant with `k` = 0.02 and `tau` = 0.1:
+
+| Column                         | Meaning                                                             | Trial 1      | Trial 2      | Trial 40     |
+| ------------------------------ | ------------------------------------------------------------------- | ------------ | ------------ | ------------ |
+| `r_ss`, `r_ll`                 | The amounts                                                         | 45, 80       | 25, 80       | 50, 80       |
+| `t_ss`, `t_ll`                 | The delays                                                          | 0, 30        | 0, 30        | 0, 90        |
+| `ado_response`                 | The response: 1 is "later"                                          | 0            | 1            | 0            |
+| `ado_information`              | How much this question was expected to teach                        | 0.50         | 0.43         | 0.04         |
+| `post_mean_k`, `post_sd_k`     | The estimate of `k` after this trial, and how uncertain it still is | 0.307, 0.952 | 0.061, 0.107 | 0.016, 0.005 |
+| `post_mean_tau`, `post_sd_tau` | The same for `tau`                                                  | 1.035, 2.356 | 0.985, 2.034 | 0.081, 0.029 |
+
+After two answers, little is known. After 40, the estimate of `k` is 0.016, with a standard deviation of 0.005, and the
+questions have become less informative because there is less left to learn. The [reference](/reference/data) lists every
+column.
+
+## If something does not work
+
+| What you see                                                                  | What to do                                                                                                                                                                                                                                                  |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The experiment ends at the first question with a message about `ado.update()` | `on_finish` has to return the promise of `ado.update()`. If you use curly braces, write `return`: `(data) => { return ado.update(...); }`.                                                                                                                  |
+| The same question comes again and again                                       | Call `ado.update()` in `on_finish`.                                                                                                                                                                                                                         |
+| A blank page                                                                  | The reason is in the browser's console. In Chrome, open it with Ctrl + Shift + J, or Cmd + Option + J on a Mac. "The model has not been prepared" means that `ado.preload()` is missing from the timeline, or that `ado.design` is read outside a function. |
+| The feedback shows the wrong question                                         | After `ado.update()`, `ado.design` is already the next one. For the one just answered, use `ado.history.at(-1)`.                                                                                                                                            |
+
+## Before you collect data
+
+1. **Let simulated participants take part.** They follow the model with parameters that you choose, so you see whether
+   the estimates come out right and how many trials you need. The
+   [first recipe](/guides/recipes#try-the-study-before-anybody-takes-part) shows how.
+2. **Check that the priors suit your study.** A prior is what the model believes before the first answer. The built-in
+   ones are listed [with each model](/reference/models). `hyperbolic`, for example, suits amounts up to about 1,000.
+3. **Keep the browser's console open** while you try it. Warnings from the Stan compiler and from the package appear
+   there.
+4. **Save the data.** The file above only shows them at the end. Save them as in any jsPsych experiment, for example
+   with [DataPipe](https://pipe.jspsych.org).
+
+## Where to go next
+
+- [Try the demos](/demos): eight complete experiments that you can copy.
+- [Write your own model](/guides/writing-a-model) for a task of your own.
+- [Recipes](/guides/recipes) for time limits, feedback, practice trials, progress bars, and more.
+- [How it works](/guides/how-it-works) explains how the next question is chosen.

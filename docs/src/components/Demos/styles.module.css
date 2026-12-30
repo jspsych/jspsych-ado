@@ -1,0 +1,160 @@
+.demos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: 1.25rem;
+  margin: 2.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 1.15rem 1.1rem;
+  background-color: var(--ifm-background-color);
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: 14px;
+  transition: border-color 150ms ease;
+}
+
+.demo:hover,
+.demo:focus-within {
+  border-color: var(--ifm-color-primary);
+}
+
+.demo svg {
+  margin: 0 -1.15rem 1rem;
+  border-radius: 13px 13px 0 0;
+  background-color: var(--ifm-background-surface-color);
+}
+
+.demo :is(h2, h3) {
+  margin: 0 0 0.35rem;
+  font-size: 1.08rem;
+}
+
+.start:hover {
+  text-decoration: none;
+}
+
+/* The whole card starts the demo. */
+.start::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+}
+
+.demo p {
+  margin: 0 0 0.9rem;
+  color: var(--ifm-color-content-secondary);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.code {
+  position: relative;
+  align-self: flex-start;
+  margin-top: auto;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+/* --- The drawings ---------------------------------------------------------- */
+
+.green {
+  fill: var(--ifm-color-primary);
+}
+
+.orange {
+  fill: var(--jspsych-orange);
+}
+
+.chosen {
+  fill: var(--ifm-color-primary);
+  fill-opacity: 0.18;
+  stroke: var(--ifm-color-primary);
+  stroke-width: 3;
+}
+
+.outline,
+.track,
+.thin {
+  fill: none;
+  stroke: var(--ifm-color-emphasis-400);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.track,
+.maybe,
+.chance {
+  fill: none;
+  stroke-width: 18;
+}
+
+.track {
+  stroke: var(--ifm-color-emphasis-200);
+}
+
+.maybe {
+  stroke: var(--ifm-color-primary);
+  stroke-opacity: 0.35;
+  stroke-dasharray: 49.9 50.1; /* with 50, Chrome draws a notch */
+}
+
+.chance {
+  stroke: var(--ifm-color-primary);
+  stroke-dasharray: 25 75;
+}
+
+.wash {
+  fill: var(--ifm-color-primary);
+  fill-opacity: 0.15;
+}
+
+.line {
+  fill: none;
+  stroke: var(--ifm-color-primary);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.drawing text {
+  fill: var(--ifm-heading-color);
+  font-size: 17px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+
+.drawing :is(circle, path, rect) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.drawing path {
+  transform-origin: left;
+}
+
+:is(li, button):is(:hover, :focus-within) .moves {
+  transform: var(--to);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .moves {
+    transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  :is(li, button):is(:hover, :focus-within) .line[pathLength] {
+    stroke-dasharray: 1;
+    animation: draw 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}

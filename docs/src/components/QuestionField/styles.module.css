@@ -1,0 +1,16 @@
+/* `color` is that of the dots, `accent-color` that of the question which is asked. */
+.field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: rgb(0 104 62 / 0.15);
+  accent-color: rgb(241 132 38 / 0.75);
+  forced-color-adjust: none;
+  pointer-events: none;
+}
+
+[data-theme="dark"] .field {
+  color: rgb(50 187 100 / 0.17);
+  accent-color: rgb(255 156 59 / 0.7);
+}

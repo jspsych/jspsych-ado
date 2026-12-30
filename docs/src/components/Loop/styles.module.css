@@ -1,0 +1,155 @@
+.loop {
+  --line: 2px;
+  position: relative;
+  margin-top: 4.5rem;
+  border: var(--line) solid var(--ifm-color-emphasis-300);
+  border-radius: 28px;
+}
+
+/* The dot on the border. */
+.loop::before {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-color: var(--jspsych-orange);
+  offset-path: inset(calc(-1 * var(--line) / 2) round 28px);
+  offset-rotate: 0deg;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2.5rem;
+  margin: 0;
+  padding: 0 2.25rem 3rem;
+  list-style: none;
+}
+
+.steps li {
+  margin: 0;
+}
+
+.station {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: -33px 0 1.1rem;
+  background-color: var(--section, var(--ifm-background-color));
+  border: var(--line) solid var(--ifm-color-emphasis-300);
+  border-radius: 50%;
+}
+
+.station svg {
+  width: 28px;
+  fill: none;
+  stroke: var(--ifm-color-primary);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.steps h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.2rem;
+}
+
+.steps p {
+  margin: 0;
+  color: var(--ifm-color-content-secondary);
+  font-size: 0.97rem;
+  line-height: 1.6;
+}
+
+.again {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: max-content;
+  max-width: 75%;
+  margin: 0;
+  padding: 0 1rem;
+  background-color: var(--section, var(--ifm-background-color));
+  color: var(--ifm-color-content-secondary);
+  font-size: 0.97rem;
+  line-height: 1.7rem;
+  text-align: center;
+  text-wrap: balance;
+  transform: translate(-50%, 50%);
+}
+
+/* One below the other: the steps are on the left border, so the dot runs down there. */
+@media (max-width: 700px) {
+  .loop {
+    margin: 2.5rem 0 0 32px;
+  }
+
+  .steps {
+    grid-template-columns: 1fr;
+    padding: 2rem 1.25rem 3rem 3.25rem;
+  }
+
+  .steps li {
+    position: relative;
+  }
+
+  .station {
+    position: absolute;
+    top: 0;
+    left: calc(-3.25rem - 33px);
+    margin: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loop::before {
+    animation: around 14s linear infinite;
+  }
+
+  .station {
+    animation: arrive 14s linear infinite;
+  }
+
+  .steps li:nth-child(2) .station {
+    animation-delay: 1.8s;
+  }
+
+  .steps li:nth-child(3) .station {
+    animation-delay: 3.6s;
+  }
+
+  @media (max-width: 700px) {
+    .loop::before {
+      animation-direction: reverse;
+    }
+  }
+
+  [data-paused] .loop::before,
+  [data-paused] .station {
+    animation-play-state: paused;
+  }
+}
+
+/* The dot is at the first step after 3% of its way, and 13% later at the next one. */
+@keyframes arrive {
+  0%,
+  10%,
+  100% {
+    border-color: var(--ifm-color-emphasis-300);
+  }
+  3% {
+    border-color: var(--jspsych-orange);
+  }
+}
+
+@keyframes around {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}

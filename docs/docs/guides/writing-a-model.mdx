@@ -1,0 +1,229 @@
+---
+title: Writing a model
+description: Write a Stan program for your own task and use it in an adaptive experiment.
+---
+
+import Demo from "@site/src/components/Demo";
+
+# Writing a model
+
+A model for jspsych-ado is a [Stan](https://mc-stan.org) program, the one that you would use to analyze one
+participant's data. You do not have to compile it: the participant's browser does.
+
+On this page you will write a model for choices under risk and use it in an experiment. In every trial, the participant
+chooses between $5 for sure and a lottery. For some lotteries, only a range for the chance of winning is known. This is
+the model of [Levy and colleagues](https://doi.org/10.3791/3724), and this is the finished experiment:
+
+<Demo name="risky_choice" />
+
+If you have never written a Stan program, read the first pages of the
+[Stan User's Guide](https://mc-stan.org/docs/stan-users-guide/) alongside this one.
+
+## The idea in words
+
+To the participant, a lottery is worth chance × amount<sup>alpha</sup>: the chance of winning, multiplied by what the
+amount is worth to them. If `alpha` is below 1, twice the money is worth less than twice as much, and the participant
+avoids risk. If only a range is known for the chance, `beta` says what the participant expects: 1 is the worst end of
+the range, 0 the middle, and −1 the best end. The more the lottery and the sure amount differ in value, the clearer the
+choice, and `gamma` says how much clearer.
+
+You want to know `alpha`, `beta`, and `gamma`.
+
+## Write the program
+
+<ol className="steps" role="list">
+<li>
+
+### List what you vary and what you record
+
+```stan
+data {
+  int<lower=0> N;                    // number of trials
+  vector[N] sure;                    // sure amount
+  vector[N] amount;                  // amount in the lottery
+  vector[N] chance;                  // chance of winning (middle of a range)
+  vector[N] ambiguity;               // width of the range, 0 if it is known
+  array[N] int<lower=0, upper=1> y;  // 1 = chose the lottery
+}
+```
+
+There is one line for each design variable, under the name that you will use in `designs`. `N` and `y` always have these
+names. `N` must be allowed to be 0, because the first question is chosen before there are any trials.
+
+</li>
+<li>
+
+### List what you want to know
+
+```stan
+parameters {
+  real<lower=0> alpha;           // below 1: avoids risk, above 1: seeks it
+  real<lower=-1, upper=1> beta;  // 1: expects the worst, -1: the best
+  real<lower=0> gamma;           // consistency of the choices
+}
+```
+
+</li>
+<li>
+
+### Say how the parameters lead to a response
+
+```stan
+transformed parameters {
+  vector[N] log_lik;  // log probability of each response
+  for (n in 1:N) {
+    real lottery = (chance[n] - beta * ambiguity[n] / 2) * amount[n]^alpha;
+    log_lik[n] = bernoulli_logit_lpmf(y[n] |
+      gamma * (lottery - sure[n]^alpha));
+  }
+}
+```
+
+This is the heart of the model. `log_lik[n]` is the logarithm of the probability of the response in trial `n`, and it
+must have this name. jspsych-ado uses it twice: to learn from the trials so far, and to find out what each possible
+question would teach.
+
+`bernoulli_logit_lpmf()` takes the log odds of `y = 1`, which can be any number. If your formula gives a probability,
+use `bernoulli_lpmf()`.
+
+</li>
+<li>
+
+### Say what you know beforehand
+
+```stan
+model {
+  alpha ~ normal(0.7, 0.4);  // most people avoid risk
+  beta ~ uniform(-1, 1);
+  gamma ~ lognormal(0, 1);   // suits amounts up to about 1000
+  target += sum(log_lik);
+}
+```
+
+Every parameter needs a prior, because the first question is chosen from the priors alone. The two numbers of
+`normal(0.7, 0.4)` are the mean and the standard deviation. `lognormal(0, 1)` is for parameters above 0, and its numbers
+are those of the logarithm: it expects 95% of all participants to have a `gamma` between 0.14 and 7. For good priors,
+think of the most extreme participants that you expect, and make sure that they are possible but not likely. The last
+line adds the responses.
+
+</li>
+</ol>
+
+## Use it
+
+Put the program into your page as text and give it to `createADO()`:
+
+```js
+const model = `
+  data {
+    int<lower=0> N;
+    ...
+  }
+  ...`;
+
+const ado = createADO(jsPsych, {
+  model,
+  designs: [6, 8, 10, 13, 18, 25, 35, 50, 70, 100].flatMap((amount) => [
+    { sure: 5, amount, chance: 0.25, ambiguity: 0 },
+    { sure: 5, amount, chance: 0.5, ambiguity: 0 },
+    { sure: 5, amount, chance: 0.75, ambiguity: 0 },
+    { sure: 5, amount, chance: 0.5, ambiguity: 0.5 },
+    { sure: 5, amount, chance: 0.5, ambiguity: 0.8 },
+  ]),
+  stop: { trials: 30 },
+});
+
+jsPsych.run([instructions, ado.preload(), choice]);
+```
+
+Here `designs` is a list of designs rather than a list of values, because not every combination makes sense: a range of
+80 points around a chance of 25% would go below 0.
+
+The browser starts to compile the program at `createADO()`, while the participant reads the instructions.
+`ado.preload()` waits until it is ready. If there is a mistake in the program, you will see Stan's message instead of
+the experiment.
+
+If you prefer a file of its own, save the program as `my_model.stan` next to your page and write
+`model: "my_model.stan"`. The page then has to come from a web server.
+
+<details>
+<summary>The whole experiment</summary>
+
+```html
+%FILE demos/risky_choice/index.html%
+```
+
+</details>
+
+## Responses other than yes or no
+
+`responses` lists the values that `y` can take. The default is `[0, 1]`.
+
+| Response                       | `responses`             | `y` in Stan                         |
+| ------------------------------ | ----------------------- | ----------------------------------- |
+| One of two buttons or keys     | `[0, 1]`                | `array[N] int<lower=0, upper=1> y;` |
+| One of three buttons, a rating | `[0, 1, 2]`             | `array[N] int<lower=0, upper=2> y;` |
+| A count                        | `[0, 1, 2, 3, 4, 5]`    | `array[N] int<lower=0, upper=5> y;` |
+| A number, such as a duration   | `{ min: 0, max: 5000 }` | `vector[N] y;`                      |
+
+Buttons are numbered from 0, but Stan's `categorical_lpmf()` and `ordered_logistic_lpmf()` count from 1, so write
+`y[n] + 1` there. For keys and reaction times, see the recipes [Use the keyboard](/guides/recipes#use-the-keyboard) and
+[Model reaction times](/guides/recipes#model-reaction-times).
+
+A range is only used to compare the designs. A response outside it still counts, with a warning in the console. If the
+console warns before the first trial that the model expects responses outside the range, the range is too narrow, or one
+of its 100 `steps` is larger than the noise in your model.
+
+## Models that learn
+
+Normally `log_lik[n]` depends on trial `n` and the parameters only. If your model learns from earlier trials, as in
+reinforcement learning, add this line to `data`:
+
+```stan
+int<lower=0> answered;  // rows 1 to answered are the trials so far, in order
+```
+
+Every other row is one possible next trial. So row `n` may use rows 1 to `min(n - 1, answered)`, and no others. What the
+participant learns from, such as a reward, must be a design variable. Trials without a response are left out, so row `n`
+is not always trial number `n`.
+
+## Mistakes that are easy to make
+
+`ado.preload()` finds many of them before the first participant does. It compiles the program, checks that `log_lik` and
+the `model` block agree, and that `log_lik[n]` does not depend on trials that it must not know. It cannot know whether
+the formula is the one that you meant.
+
+- **Buttons in the wrong order.** The first button is 0, so with `choices: ["Yes", "No"]`, "yes" is `y = 0`. No message
+  tells you, and simulated participants do not show it either: answer a few trials yourself and look at `ado_response`.
+- **No probability for a response.** After a response that the model calls impossible, the fit fails, and the trial
+  teaches nothing. Give every response some probability, for example with a lapse rate, the share of trials in which the
+  participant presses a button at random: write `lapse / 2 + (1 - lapse) * p` instead of `p`.
+- **A logarithm of 0.** In `inv_logit(slope * log(x[n]))` with `x = 0`, the result is right, but Stan cannot calculate
+  the gradient, so the fit after every such trial fails, and that trial teaches nothing. Write `x[n] > 0 ? ... : 0`. For
+  a lapse rate that can be 0, use `log_mix()` instead of `log_sum_exp()`.
+- **Integer division.** In Stan, `1 / 3` is 0. Write `1.0 / 3`. The compiler warns about this in the browser's console.
+- **Limits in `generated quantities`.** Write `real x`, not `real<upper=100> x`. If `x` exceeds the limit in even one of
+  the 1,000 sets of parameter values, all estimates of that trial are missing.
+- **Limits in `data` that a possible response would break**, such as `int<lower=0> left`. `ado.preload()` also tries
+  unlikely responses.
+- **A mean over all trials**, such as `mean(delay)`. The rows are not one session: they also contain questions that were
+  never asked.
+- **A number of parameters that changes.** If your model has one parameter for each trial, pass the number of trials
+  with [`data`](/reference/create-ado#data).
+
+A program with the likelihood in the `model` block (`y ~ ...`) and `log_lik` in `generated quantities` works too.
+
+## See what the estimates are called
+
+Every parameter, and every other single number that the program computes, appears in `ado.estimate()` and in the data,
+as `post_mean_alpha` and `post_sd_alpha`. The elements of a vector are called `cut.1`, `cut.2`, and so on.
+
+If you want to see a quantity on another scale, calculate it in the program. `hyperbolic`, for example, has
+`real log_k = log(k);` in `generated quantities`.
+
+## Learn more about Stan
+
+- The [Stan User's Guide](https://mc-stan.org/docs/stan-users-guide/) has example programs for many kinds of models.
+- The [Functions Reference](https://mc-stan.org/docs/functions-reference/) lists the distributions and functions.
+- The [Stan Forums](https://discourse.mc-stan.org) are the place for questions about a program.
+- The [source code](https://github.com/stan-dev) of Stan is on GitHub.

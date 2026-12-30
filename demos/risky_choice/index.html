@@ -11,7 +11,7 @@
 
   // 1. Write the model in Stan: how the parameters lead to a response, and what is known about them before the first
   // trial (the priors). This is the model of Levy et al. (2012), https://doi.org/10.3791/3724: a lottery is worth its
-  // chance times amount^alpha. The names N, y and log_lik are fixed; "Writing a model" in README.md has the other rules.
+  // chance times amount^alpha. The names N, y and log_lik are fixed; the guide "Writing a model" has the other rules.
   const model = `
     data {
       int<lower=0> N;                      // number of trials

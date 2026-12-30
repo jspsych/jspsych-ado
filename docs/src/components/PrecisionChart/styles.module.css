@@ -1,0 +1,97 @@
+.figure {
+  max-width: 38rem;
+  margin: 0;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  fill: var(--ifm-color-content-secondary);
+  font-size: 13px;
+  touch-action: pan-y;
+}
+
+.grid {
+  stroke: currentColor;
+  stroke-opacity: 0.12;
+}
+
+.random,
+.adaptive {
+  fill: none;
+  stroke: var(--ifm-color-emphasis-600);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+}
+
+.adaptive {
+  stroke: var(--ifm-color-primary);
+  stroke-width: 3;
+}
+
+/* Joins the two points that are equally precise. */
+.same {
+  stroke: var(--ifm-color-content-secondary);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.end,
+.endRandom {
+  fill: var(--ifm-color-primary);
+  stroke: var(--ifm-background-color);
+  stroke-width: 2;
+}
+
+.endRandom {
+  fill: var(--ifm-color-emphasis-600);
+}
+
+.name,
+.adaptiveName {
+  fill: var(--ifm-heading-color);
+  font-weight: 600;
+}
+
+@media (max-width: 500px) {
+  .chart {
+    font-size: 18.5px;
+  }
+
+  .adaptiveName {
+    transform: translateY(8px);
+  }
+}
+
+.reading line {
+  stroke: currentColor;
+  stroke-opacity: 0.35;
+}
+
+.figure figcaption {
+  min-height: 3em;
+  margin-top: 0.25rem;
+  color: var(--ifm-color-content-secondary);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+/* The lines are drawn while the reader scrolls to them. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .random,
+    .adaptive {
+      animation: draw linear both;
+      animation-timeline: view();
+      animation-range: entry 50% entry 130%;
+    }
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}

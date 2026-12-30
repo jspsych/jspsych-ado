@@ -1,0 +1,122 @@
+---
+title: How it works
+description: How jspsych-ado chooses the next question, and what that means for your study.
+---
+
+# How it works
+
+Suppose you want to know how strongly somebody discounts money that they will get later. "$5 now, or $80 tomorrow?"
+tells you little, because nearly everybody waits. "$75 now, or $80 in a year?" tells you little, too, because nearly
+nobody does. The questions that teach you something are those whose answers you cannot predict yet, and which ones these
+are depends on the person.
+
+A fixed list of questions has to contain something for everybody, so each participant spends most of the time on
+questions that were meant for others. **Adaptive design optimization** (ADO) chooses each question with the help of the
+answers before it.
+
+## From one response to the next question
+
+After every response, three things happen in the participant's browser.
+
+### 1. The model is fitted to all responses so far
+
+This is ordinary Bayesian statistics. Stan takes your model and the trials so far, and returns 1,000 sets of parameter
+values that are plausible after these answers. If they are similar, you know a lot about this participant. If they are
+far apart, you do not.
+
+### 2. Each possible question is rated
+
+For each question on your list, which ADO calls a **design**, the model says how likely each response is, once for each
+of the 1,000 sets of parameter values. A design is informative if two things come together:
+
+- **On average, you cannot tell what the participant will do.** If all sets of values predict "later", you do not have
+  to ask.
+- **Each set of values has a clear prediction, but they disagree.** Then the answer tells you which of them are right.
+  If all of them say "fifty-fifty", the answer is a coin toss, and you learn nothing from it.
+
+The rating is the **mutual information** of the response and the parameters: how uncertain the response _y_ to the
+design _d_ is altogether, minus how uncertain it would still be, on average, if you knew the parameters _θ_. _H_ is the
+entropy, the usual measure of uncertainty.
+
+<math display="block">
+  <mi>I</mi>
+  <mo>=</mo>
+  <mi>H</mi>
+  <mo>(</mo>
+  <mi>y</mi>
+  <mo>|</mo>
+  <mi>d</mi>
+  <mo>)</mo>
+  <mo>−</mo>
+  <msub>
+    <mi>E</mi>
+    <mi>θ</mi>
+  </msub>
+  <mo>[</mo>
+  <mi>H</mi>
+  <mo>(</mo>
+  <mi>y</mi>
+  <mo>|</mo>
+  <mi>d</mi>
+  <mo>,</mo>
+  <mi>θ</mi>
+  <mo>)</mo>
+  <mo>]</mo>
+</math>
+
+It is saved with every trial as `ado_information`, in nats. A question with two possible answers cannot teach more than
+0.69 nats, which is one bit.
+
+### 3. One of the best questions is asked next
+
+jspsych-ado picks at random among the questions with at least 90% of the highest rating. If fewer than three get that
+far, it picks among the best three, as long as they have at least half of the highest rating. The question that was just
+asked is left out if two others qualify.
+
+Why not simply the best one? Because then the same question often comes several times in a row, or two of them take
+turns for much of the session. That is odd for the participant, and it does not make the estimates more precise.
+
+## Everything runs in the browser
+
+[stanli](https://github.com/seantalts/stanli), a compiler and sampler for Stan, compiles your program in the
+participant's browser and fits it in the background, so the page stays responsive. On a laptop, choosing the next
+question takes 0.02 to 0.1 seconds for up to 500 designs with two responses.
+[Browsers and hosting](/guides/browsers-and-hosting) has the details.
+
+## What this means for your study
+
+**The questions are only as good as the model.** They are chosen to teach you something about the parameters of _your_
+model. If the model does not describe a participant, ADO does not notice, and it may never ask the question that would
+have shown it. So ask everybody a few fixed questions as well, or run part of a pilot study with
+[`strategy: "random"`](/reference/create-ado#strategy).
+
+**Every participant sees different questions.** So do not compare how often two groups chose "later": the questions
+adapted to each participant. Compare the parameters.
+
+**You can fit your model as usual.** Each question was chosen because of earlier answers, and those are in the data,
+too. For a Bayesian analysis, or any other that uses the likelihood, it therefore makes no difference whether the
+questions were chosen along the way or fixed in advance. For the final analysis, fit a
+[hierarchical](https://mc-stan.org/docs/stan-users-guide/regression.html#hierarchical-regression) version of your model,
+in which each participant has parameters of their own, to all participants at once. `post_mean_k` and the other
+estimates in the data come from one participant's answers alone, and depend on the prior if there were few trials.
+
+**It helps most when time is short.** In the [simulation on the first page](/), the estimates after 10 adaptive
+questions are off by $3.85 on average, and after 10 random ones by $6.53. After 40 questions, it is $1.95 against $3.07.
+If you can ask each participant hundreds of questions, a good fixed list may serve you just as well.
+
+## Read more
+
+- Myung, J. I., Cavagnaro, D. R., & Pitt, M. A. (2013). A tutorial on adaptive design optimization. _Journal of
+  Mathematical Psychology_, 57(3–4), 53–67. [doi:10.1016/j.jmp.2013.05.005](https://doi.org/10.1016/j.jmp.2013.05.005)
+- Cavagnaro, D. R., Myung, J. I., Pitt, M. A., & Kujala, J. V. (2010). Adaptive design optimization: A mutual
+  information-based approach to model discrimination in cognitive science. _Neural Computation_, 22(4), 887–905.
+  [doi:10.1162/neco.2009.02-09-959](https://doi.org/10.1162/neco.2009.02-09-959)
+- Yang, J., Pitt, M. A., Ahn, W.-Y., & Myung, J. I. (2021). ADOpy: A Python package for adaptive design optimization.
+  _Behavior Research Methods_, 53(2), 874–897.
+  [doi:10.3758/s13428-020-01386-4](https://doi.org/10.3758/s13428-020-01386-4)
+- Ahn, W.-Y., Gu, H., Shen, Y., Haines, N., Hahn, H. A., Teater, J. E., Myung, J. I., & Pitt, M. A. (2020). Rapid,
+  precise, and reliable measurement of delay discounting using a Bayesian learning algorithm. _Scientific Reports_, 10,
+  12091\. [doi:10.1038/s41598-020-68587-x](https://doi.org/10.1038/s41598-020-68587-x) (With ADO, the discounting rate
+  had a retest reliability of .95 or higher within 10 to 20 trials.)
+- Carpenter, B., et al. (2017). Stan: A probabilistic programming language. _Journal of Statistical Software_, 76(1).
+  [doi:10.18637/jss.v076.i01](https://doi.org/10.18637/jss.v076.i01)
