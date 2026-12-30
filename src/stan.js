@@ -27,8 +27,8 @@ export async function compile(code) {
     const fits = Array.from({ length: chains }, (_, i) =>
       engine.sample({
         mir,
-        data,
-        predict: questions && { data: questions, output: "log_lik", density },
+        data: json(data),
+        predict: questions && { data: questions.map(json), output: "log_lik", density },
         chainId: i + 1,
         signal,
         ...sampler,
@@ -40,6 +40,10 @@ export async function compile(code) {
     });
   };
 }
+
+/** Not left to stanli, which writes -0 as -0.0, and Stan refuses that for an int. Infinity needs the quotes. */
+const json = (data) =>
+  JSON.stringify(data, (_, x) => (typeof x === "number" && !Number.isFinite(x) ? String(x) : x));
 
 /** The program without comments, and with empty strings (messages in print and reject). */
 export const plain = (code) =>

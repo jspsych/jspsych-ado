@@ -13,12 +13,12 @@ working with `jspsych-ado@0.3`, and moving it to 0.4 means changing the lines be
 affected.
 
 - A model is now one Stan program that reports `log_lik`, the program you would use to analyze one participant's data.
-  It is compiled in the participant's browser by [stanli](https://github.com/seantalts/stanli). The JavaScript copy of
-  the likelihood and prior, the compiled files and the compile server are gone.
+  It is compiled in the participant's browser by [stanli](https://github.com/seantalts/stanli) 0.47.0. The JavaScript
+  copy of the likelihood and prior, the compiled files and the compile server are gone.
 - `createADO()` returns an adaptive procedure with the members jsPsych's own staircases have (`level`, `done`,
   `update()`, ...), so the experiment is an ordinary jsPsych timeline with a `loop_function`. It needs jsPsych 8.4 or
   later.
-- A participant's first visit loads 3 MB, or 5.4 MB in a private window of Safari (0.4 MB before), and needs Chrome 103, Firefox 100 or Safari 16.4, or later.
+- A participant's first visit loads 3 MB, or 5.5 MB in a private window of Safari (0.4 MB before), and needs Chrome 103, Firefox 100 or Safari 16.4, or later.
 
 ```diff
  import { initJsPsych } from "jspsych";

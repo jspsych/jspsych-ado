@@ -189,6 +189,7 @@ test("what counts as a response", async () => {
   const [list, range] = [{}, { model: program(number()), responses: RANGE }];
   for (const [options, rt, given, counts] of [
     [list, 500, true, 1],
+    [list, 500, -0, -0], // Math.round(-0.3)
     [list, 500, null, null],
     [list, 500, "Later", /needs one of 0, 1, or null .* got "Later"/],
     [list, 500, undefined, /got undefined/], // a typo in data.response
@@ -482,14 +483,15 @@ accepted("no number if a < -2, another one if a > 2, an undefined quantity, and 
 accepted(
   "constants, true/false, lists and text",
   {
-    data: "real mu; array[N] int<lower=0, upper=1> flag; array[N] vector[2] pair;",
+    data: "real mu; real limit; array[N] int<lower=0, upper=1> flag; array[N] vector[2] pair;",
     block: each("mu + a * flag[n] + b * x[n] * pair[n][2]"),
   },
   {
-    data: { mu: 0.5 },
+    data: { mu: 0.5, limit: Infinity },
     designs: [
       { x: 1, flag: true, pair: [0, 1], image: "a.png" },
       { x: 2, flag: false, pair: [1, 1], image: "b.png" },
+      { x: 3, flag: -0, pair: [1, 1], image: "c.png" }, // -1 * 0
     ],
   },
 );

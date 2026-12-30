@@ -82,6 +82,34 @@ test("an average over 40 points that is filled in a loop, for 50 to 61 responses
   assert.ok(predicted.every(({ values }) => values.every((value) => value < 0)));
 });
 
+// stanli 0.46.0 stopped here: "index 0 out of range".
+test("options that each can be chosen only once", async () => {
+  const run = await compile(`
+    data { int N; array[N] int y; }
+    parameters { vector[3] value; }
+    transformed parameters {
+      vector[N] log_lik;
+      {
+        array[3] int left = {1, 2, 3};
+        int size = 3;
+        for (n in 1:N) {
+          int place = 0;
+          for (k in 1:size) if (left[k] == y[n]) place = k;
+          log_lik[n] = place ? categorical_logit_lpmf(place | value[left[1:size]]) : negative_infinity();
+          if (place) {
+            for (k in place:(size - 1)) left[k] = left[k + 1];
+            size -= 1;
+          }
+        }
+      }
+    }
+    model { value ~ std_normal(); target += sum(log_lik); }`);
+  const data = { N: 3, y: [2, 3, 1] };
+  const [{ columns }] = await run(data, null, { chains: 1, warmup: 150, samples: 1 });
+  assert.ok(columns["log_lik.1"][0] < 0);
+  assert.equal(columns["log_lik.3"][0], 0); // the last option is certain
+});
+
 for (const [file, { truth, trials, posterior, predictions }] of Object.entries(reference)) {
   const code = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
   const variables = Object.keys(trials[0].design);

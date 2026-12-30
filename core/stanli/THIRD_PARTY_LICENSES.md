@@ -1,6 +1,6 @@
 # Components inside the files in this folder
 
-`stanli.js`, `stanli.wasm`, `stanli-compiler.js`, `index.js` and `worker.js` are stanli 0.46.0 (BSD 3-Clause, see LICENSE), with the changes in jspsych-ado.patch. The compiled files contain the components below.
+`stanli.js`, `stanli.wasm`, `stanli-compiler.js`, `index.js` and `worker.js` are stanli 0.47.0 (BSD 3-Clause, see LICENSE), with the changes in jspsych-ado.patch. The compiled files contain the components below.
 
 | Component | In | Licence |
 | --- | --- | --- |
