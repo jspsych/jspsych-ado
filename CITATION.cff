@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "jspsych-ado: In-browser adaptive design optimization for jsPsych experiments"
-abstract: "A reusable library that runs Adaptive Design Optimization (ADO) entirely in the browser for jsPsych experiments: after each response a Stan model compiled to WebAssembly infers the posterior over model parameters and the next stimulus is chosen by maximizing expected information gain. No server and no Python."
+abstract: "A reusable library that runs Adaptive Design Optimization (ADO) entirely in the browser for jsPsych experiments: after each response a Stan model is refitted in the browser, and the next stimulus is one of those with the highest expected information gain. No server is needed."
 type: software
 authors:
   - given-names: Xiaohong
@@ -24,7 +24,6 @@ authors:
     orcid: "https://orcid.org/0000-0002-8493-880X"
 repository-code: "https://github.com/jspsych/jspsych-ado"
 license: MIT
-version: 0.2.0
 keywords:
   - jsPsych
   - adaptive design optimization

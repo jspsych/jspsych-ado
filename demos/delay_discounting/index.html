@@ -1,110 +1,66 @@
-<!DOCTYPE html>
-<html>
-    <head>
-        <title>Delay Discounting</title>
-        <base href="../../">
-        <script src="https://unpkg.com/jspsych@8.2.3"></script>
-        <script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
-        <script src="https://unpkg.com/@jspsych/plugin-instructions@2.1.0"></script>
-        <link href="https://unpkg.com/jspsych@8.2.3/css/jspsych.css" rel="stylesheet" type="text/css"></link>
-        <link href="./demos/delay_discounting/task.css" rel="stylesheet" type="text/css"></link>
-        <!-- In your own project: npm install jspsych-ado, and these imports work as-is.
-         This map lets the in-repo demo resolve the same bare specifiers locally. -->
-    <script type="importmap">
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>Delay discounting</title>
+<script src="https://unpkg.com/jspsych@8.5.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+<link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
+<link href="task.css" rel="stylesheet" />
+
+<script type="module">
+  import { createADO, models } from "../../src/index.js";
+  import { posteriorCharts } from "./posterior_charts.js";
+
+  const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
+
+  const ado = createADO(jsPsych, {
+    model: models.hyperbolic,
+    designs: {
+      t_ss: 0,
+      t_ll: [2, 3, 4, 6, 8, 12, 16, 20, 26, 52, 104, 156, 260, 520], // weeks
+      r_ss: Array.from({ length: 79 }, (_, i) => i + 1), // 1 to 79
+      r_ll: 80,
+    },
+    stop: { trials: 42 },
+  });
+
+  const instructions = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `<p>Welcome to the delay discounting task.</p>
+      <p>In each trial, choose between a smaller reward now and a larger reward later.</p>
+      <p>Choose the one that you really prefer. The rewards adapt to your choices.</p>`,
+    choices: ["Start"],
+  };
+
+  const choice = {
+    timeline: [
       {
-        "imports": {
-          "jspsych-ado": "./src/index.js",
-          "jspsych-ado/": "./src/"
-        }
-      }
-    </script>
-    </head>
-    <body></body>
-    <script type="module">
-        import { jsPsychADO } from "jspsych-ado";
-        import hyperbolicModel from "jspsych-ado/models/hyperbolic/model.js";
-        import {
-            design_grid,
-            describeDesign,
-            makeButtonHtml,
-            makeChoices,
-            response_labels,
-        } from "./demos/delay_discounting/task.js";
+        type: jsPsychHtmlButtonResponse,
+        stimulus: "<p>Which would you prefer?</p>",
+        choices: () => [
+          `<b>$${ado.design.r_ss}</b>available now`,
+          `<b>$${ado.design.r_ll}</b>available in ${ado.design.t_ll} weeks`,
+        ],
+        button_html: (label) => `<button class="card">${label}</button>`,
+        prompt: "<p>Press <kbd>S</kbd> for sooner or <kbd>L</kbd> for later, or click.</p>",
+        on_finish: (data) => ado.update(data.response),
+      },
+    ],
+    loop_function: () => !ado.done,
+  };
 
-        const jsPsych = initJsPsych({
-            on_finish: () => jsPsych.data.displayData(),
-        });
-        window.jsPsych = jsPsych;
+  // Keyboard shortcuts: S clicks the first card, L the second.
+  document.addEventListener("keydown", ({ key, repeat }) => {
+    const card = document.querySelectorAll(".card")[["s", "l"].indexOf(key.toLowerCase())];
+    if (!repeat) card?.click();
+  });
 
-        const instructions = {
-            type: jsPsychInstructions,
-            pages: [
-                "<p>Welcome to the delay discounting task.</p><p>On each trial, choose between a smaller reward available sooner and a larger reward available later.</p>",
-                "<p>The task will adapt after each response. Choose the option you genuinely prefer on each trial.</p>",
-                "<p>Press Next when you are ready to begin.</p>",
-            ],
-            show_clickable_nav: true,
-        };
+  const results = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: () =>
+      `<h2>Finished</h2><p>What the model learned, trial by trial:</p>${posteriorCharts(ado.history)}`,
+    choices: ["Show the data"],
+  };
 
-        const ado = jsPsychADO.createController(jsPsych, {
-            model: hyperbolicModel,
-            design_grid,
-            stan: {
-                num_chains: 2,
-                num_warmup: 500,
-                num_samples: 500,
-                seed: 123,
-            },
-            n_trials: 42,
-        });
-
-        const keymap = { s: 0, l: 1 };
-        const prompt = "<p style=\"margin-top: 1.25rem; font-size: 0.82rem; color: #9ca3af;\">Press <strong>S</strong> for Smaller-sooner &nbsp;·&nbsp; Press <strong>L</strong> for Larger-later</p>";
-
-        let choice_key_handler = null;
-        function enableChoiceKeys() {
-            const key_to_choice = Object.fromEntries(
-                Object.entries(keymap).map(([key, index]) => [key.toUpperCase(), index])
-            );
-            choice_key_handler = (event) => {
-                const index = key_to_choice[event.key.toUpperCase()];
-                if (index === undefined) return;
-                const button = document.querySelector(`#jspsych-html-button-response-btngroup [data-choice="${index}"]`);
-                if (button) button.click();
-            };
-            document.addEventListener("keydown", choice_key_handler);
-        }
-
-        function disableChoiceKeys() {
-            if (choice_key_handler) {
-                document.removeEventListener("keydown", choice_key_handler);
-                choice_key_handler = null;
-            }
-        }
-
-        const trial = {
-            type: jsPsychHtmlButtonResponse,
-            stimulus: "<p style=\"font-size: 1.3rem; margin: 0 0 1.75rem;\">Which would you prefer?</p>",
-            choices: () => makeChoices(ado.getDesign()),
-            button_html: makeButtonHtml,
-            prompt,
-            on_load: enableChoiceKeys,
-            on_finish: (data) => {
-                disableChoiceKeys();
-                ado.recordResponse(data.response);
-            },
-        };
-
-        const plain_finish_stimulus = "<h2>Finished</h2><p>The experiment is complete. Click SUBMIT to finish.</p>";
-        const end_screen = {
-            type: jsPsychHtmlButtonResponse,
-            stimulus: plain_finish_stimulus,
-            choices: ["SUBMIT"],
-        };
-
-        jsPsych.run([instructions, ...ado.createTimeline(trial, {
-            describeDesign,
-            response_labels,
-        }), end_screen]);
-    </script>
-</html>
+  jsPsych.run([instructions, ado.preload(), choice, results]);
+</script>

@@ -1,109 +1,59 @@
-<!DOCTYPE html>
-<html>
-    <head>
-        <title>3IFC Line-Length Discrimination</title>
-        <base href="../../">
-        <script src="https://unpkg.com/jspsych@8.2.3"></script>
-        <script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
-        <script src="https://unpkg.com/@jspsych/plugin-instructions@2.1.0"></script>
-        <link href="https://unpkg.com/jspsych@8.2.3/css/jspsych.css" rel="stylesheet" type="text/css"></link>
-        <link href="./demos/line_length_discrimination/task.css" rel="stylesheet" type="text/css"></link>
-        <!-- In your own project: npm install jspsych-ado, and these imports work as-is.
-         This map lets the in-repo demo resolve the same bare specifiers locally. -->
-    <script type="importmap">
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>Line-length discrimination</title>
+<script src="https://unpkg.com/jspsych@8.5.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+<link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
+<link href="task.css" rel="stylesheet" />
+
+<script type="module">
+  import { createADO } from "../../src/index.js";
+
+  const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
+
+  const ado = createADO(jsPsych, {
+    model: "model.stan",
+    designs: {
+      delta: Array.from({ length: 20 }, (_, i) => 5 * (i + 1)), // 0.5% to 10% longer, in thousandths
+      target_index: [0, 1, 2], // which line is the longer one
+    },
+    responses: [0, 1, 2], // the three lines
+    stop: { trials: 18 },
+  });
+
+  const instructions = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `<p>Welcome to the line-length discrimination task.</p>
+      <p>In each trial you will see three lines. Two are equally long, and one is longer.</p>
+      <p>Choose the longest line.</p>`,
+    choices: ["Start"],
+  };
+
+  const choice = {
+    timeline: [
       {
-        "imports": {
-          "jspsych-ado": "./src/index.js",
-          "jspsych-ado/": "./src/"
-        }
-      }
-    </script>
-    </head>
-    <body></body>
-    <script type="module">
-        import { jsPsychADO } from "jspsych-ado";
-        import lineLengthModel from "jspsych-ado/models/line_length_discrimination_3ifc/model.js";
-        import {
-            choices,
-            design_grid,
-            describeDesign,
-            makeChoiceButtonHtml,
-            makeLineLengthStimulus,
-        } from "./demos/line_length_discrimination/task.js";
+        type: jsPsychHtmlButtonResponse,
+        stimulus: "<p>Which line is longest?</p>",
+        choices: ["A", "B", "C"],
+        grid_rows: 3,
+        button_html: (label, i) => {
+          const { delta, target_index } = ado.design;
+          const width = i === target_index ? 200 * (1 + delta / 1000) : 200;
+          return `<button class="line">${label}<span style="width: ${width}px"></span></button>`;
+        },
+        prompt: "<p>Press <kbd>A</kbd>, <kbd>B</kbd> or <kbd>C</kbd>, or click on the line.</p>",
+        on_finish: (data) => ado.update(data.response),
+      },
+    ],
+    loop_function: () => !ado.done,
+  };
 
-        const jsPsych = initJsPsych({
-            on_finish: () => jsPsych.data.displayData(),
-        });
-        window.jsPsych = jsPsych;
+  // Keyboard shortcuts: A, B and C click the line with that label.
+  document.addEventListener("keydown", ({ key, repeat }) => {
+    const line = document.querySelectorAll(".line")[["a", "b", "c"].indexOf(key.toLowerCase())];
+    if (!repeat) line?.click();
+  });
 
-        const instructions = {
-            type: jsPsychInstructions,
-            pages: [
-                "<p>Welcome to the line-length discrimination task.</p><p>You will see three horizontal lines on each trial.</p>",
-                "<p>Two lines are the same length. One line is longer. Choose which line is longest: <strong>A</strong>, <strong>B</strong>, or <strong>C</strong>.</p>",
-                "<p>Press Next when you are ready to begin.</p>",
-            ],
-            show_clickable_nav: true,
-        };
-
-        const ado = jsPsychADO.createController(jsPsych, {
-            model: lineLengthModel,
-            design_grid,
-            stan: {
-                num_chains: 2,
-                num_warmup: 250,
-                num_samples: 250,
-                seed: 123,
-            },
-            n_trials: 18,
-        });
-
-        const keymap = { a: 0, b: 1, c: 2 };
-        const prompt = "<p style=\"margin-top: 1.25rem; font-size: 0.82rem; color: #9ca3af;\">Press <strong>A</strong>, <strong>B</strong>, or <strong>C</strong></p>";
-
-        let choice_key_handler = null;
-        function enableChoiceKeys() {
-            const key_to_choice = Object.fromEntries(
-                Object.entries(keymap).map(([key, index]) => [key.toUpperCase(), index])
-            );
-            choice_key_handler = (event) => {
-                const index = key_to_choice[event.key.toUpperCase()];
-                if (index === undefined) return;
-                const button = document.querySelector(`#jspsych-html-button-response-btngroup [data-choice="${index}"]`);
-                if (button) button.click();
-            };
-            document.addEventListener("keydown", choice_key_handler);
-        }
-
-        function disableChoiceKeys() {
-            if (choice_key_handler) {
-                document.removeEventListener("keydown", choice_key_handler);
-                choice_key_handler = null;
-            }
-        }
-
-        const trial = {
-            type: jsPsychHtmlButtonResponse,
-            stimulus: () => makeLineLengthStimulus(ado.getDesign()),
-            choices,
-            button_html: makeChoiceButtonHtml,
-            prompt,
-            on_load: enableChoiceKeys,
-            on_finish: (data) => {
-                disableChoiceKeys();
-                ado.recordResponse(data.response);
-            },
-        };
-
-        const plain_finish_stimulus = "<h2>Finished</h2><p>The experiment is complete. Click SUBMIT to finish.</p>";
-        const end_screen = {
-            type: jsPsychHtmlButtonResponse,
-            stimulus: plain_finish_stimulus,
-            choices: ["SUBMIT"],
-        };
-
-        jsPsych.run([instructions, ...ado.createTimeline(trial, {
-            describeDesign,
-        }), end_screen]);
-    </script>
-</html>
+  jsPsych.run([instructions, ado.preload(), choice]);
+</script>

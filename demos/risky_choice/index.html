@@ -1,0 +1,87 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>Risky choice: write your own model</title>
+<script src="https://unpkg.com/jspsych@8.5.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+<link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
+
+<script type="module">
+  import { createADO } from "../../src/index.js"; // in your own page, use the address in README.md
+
+  // 1. Write the model in Stan: how the parameters lead to a response, and what is known about them before the first
+  // trial (the priors). This is the model of Levy et al. (2012), https://doi.org/10.3791/3724: a lottery is worth its
+  // chance times amount^alpha. The names N, y and log_lik are fixed; "Writing a model" in README.md has the other rules.
+  const model = `
+    data {
+      int<lower=0> N;                      // number of trials
+      vector[N] sure;                      // sure amount
+      vector[N] amount;                    // amount in the lottery
+      vector[N] chance;                    // chance of winning it, or the middle of a range of chances
+      vector[N] ambiguity;                 // width of the range, 0 if the chance is known
+      array[N] int<lower=0, upper=1> y;    // 1 = chose the lottery
+    }
+    parameters {
+      real<lower=0> alpha;                 // below 1: avoids risk, above 1: seeks it
+      real<lower=-1, upper=1> beta;        // 1: expects the worst of the possible chances, -1: the best
+      real<lower=0> gamma;                 // consistency of the choices
+    }
+    transformed parameters {
+      vector[N] log_lik;                   // log probability of each response
+      for (n in 1:N) {
+        real lottery = (chance[n] - beta * ambiguity[n] / 2) * amount[n]^alpha;
+        // bernoulli_logit_lpmf() takes the log odds of y = 1, bernoulli_lpmf() its probability.
+        log_lik[n] = bernoulli_logit_lpmf(y[n] | gamma * (lottery - sure[n]^alpha));
+      }
+    }
+    model {
+      alpha ~ normal(0.7, 0.4);            // most people avoid risk
+      beta ~ uniform(-1, 1);
+      gamma ~ lognormal(0, 1);             // suits amounts up to about 1000
+      target += sum(log_lik);
+    }`;
+
+  const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
+
+  // 2. Give it to createADO(), with the possible designs, each with a value for every design variable in the data block.
+  // The browser starts to compile it now, while the participant reads the instructions.
+  const ado = createADO(jsPsych, {
+    model,
+    designs: [6, 8, 10, 13, 18, 25, 35, 50, 70, 100].flatMap((amount) => [
+      { sure: 5, amount, chance: 0.25, ambiguity: 0 },
+      { sure: 5, amount, chance: 0.5, ambiguity: 0 },
+      { sure: 5, amount, chance: 0.75, ambiguity: 0 },
+      { sure: 5, amount, chance: 0.5, ambiguity: 0.5 }, // as in the paper, ranges are around 50%
+      { sure: 5, amount, chance: 0.5, ambiguity: 0.8 },
+    ]),
+    stop: { trials: 30 },
+  });
+
+  const instructions = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `<p>In each trial, choose between $5 for sure and a lottery, in which you win more or nothing.</p>
+      <p>For some lotteries, you know only a range for the chance of winning.</p>`,
+    choices: ["Start"],
+  };
+
+  const choice = {
+    timeline: [
+      {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: "<p>Which would you prefer?</p>",
+        choices: () => {
+          const { sure, amount, chance, ambiguity } = ado.design;
+          const percent = (p) => `${Math.round(100 * p)}%`;
+          const range = `${percent(chance - ambiguity / 2)} to ${percent(chance + ambiguity / 2)}`;
+          const shown = ambiguity ? range : percent(chance);
+          return [`$${sure} for sure`, `${shown} chance of $${amount}`];
+        },
+        on_finish: (data) => ado.update(data.response), // becomes y: 0 = first button, 1 = second
+      },
+    ],
+    loop_function: () => !ado.done,
+  };
+
+  // 3. ado.preload() waits until the model is ready, or shows an error in it. Warnings are in the browser's console.
+  jsPsych.run([instructions, ado.preload(), choice]);
+</script>

@@ -1,71 +1,22 @@
-/* Line-length 3IFC demo styles. The demo helper emits these class names. */
-.ll-stimulus-wrap {
-  width: min(720px, calc(100vw - 48px));
-  margin: 0 auto;
-  text-align: center;
-}
-.ll-line-list {
-  display: grid;
-  gap: 18px;
-  width: min(560px, calc(100vw - 48px));
-  margin: 0 auto;
-}
-.ll-line-row {
-  display: grid;
-  grid-template-columns: 36px 1fr;
-  align-items: center;
-  gap: 12px;
-}
-.ll-line-label {
+.line {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid #d1d5db;
-  border-radius: 50%;
-  color: #111827;
-  font-weight: 700;
-}
-.ll-line-stage {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  max-width: calc(100vw - 48px);
-  height: 82px;
-  margin: 0 auto;
-  border: 1px solid #e5e7eb;
-  background: #ffffff;
-}
-.ll-line {
-  height: 12px;
-  background: #111827;
-}
-.ll-prompt {
-  margin: 1.75rem 0 1rem;
-  font-size: 1.25rem;
-  color: #111827;
-}
-.ll-choice-button {
-  min-width: 120px;
-  min-height: 48px;
-  padding: 0.75rem 1.25rem;
+  width: min(480px, 92vw);
+  height: 84px;
+  margin: 6px 0;
+  padding: 0 16px;
+  background: #fff;
   border: 2px solid #d1d5db;
   border-radius: 8px;
-  background: #ffffff;
-  color: #111827;
   font: inherit;
+  font-weight: bold;
   cursor: pointer;
 }
-.ll-choice-button:hover {
-  border-color: #2563eb;
+.line:hover {
+  border-color: #4f46e5;
 }
-.ll-choice-button:focus-visible {
-  outline: 3px solid #93c5fd;
-  outline-offset: 2px;
-}
-.ll-choice-button[disabled] {
-  opacity: 0.5;
-  cursor: default;
+.line span {
+  height: 12px;
+  margin: auto;
+  background: #111827;
 }

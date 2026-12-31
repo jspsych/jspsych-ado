@@ -1,79 +1,48 @@
-<!DOCTYPE html>
-<html>
-    <head>
-        <title>Delay Discounting Tutorial</title>
-        <base href="../../">
-        <script src="https://unpkg.com/jspsych@8.2.3"></script>
-        <script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
-        <script src="https://unpkg.com/@jspsych/plugin-instructions@2.1.0"></script>
-        <link href="https://unpkg.com/jspsych@8.2.3/css/jspsych.css" rel="stylesheet" type="text/css"></link>
-        <!-- In your own project: npm install jspsych-ado, and these imports work as-is.
-         This map lets the in-repo demo resolve the same bare specifiers locally. -->
-    <script type="importmap">
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>Delay discounting tutorial</title>
+<script src="https://unpkg.com/jspsych@8.5.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+<link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
+
+<script type="module">
+  // In your own page, import from https://unpkg.com/jspsych-ado@0.4.0/src/index.js
+  import { createADO, models } from "../../src/index.js";
+
+  const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
+
+  const ado = createADO(jsPsych, {
+    model: models.hyperbolic, // or your own: see ../risky_choice/
+    designs: {
+      t_ss: 0,
+      t_ll: [2, 4, 8, 12, 26, 52, 104], // weeks
+      r_ss: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75],
+      r_ll: 80,
+    },
+    stop: { trials: 6 },
+  });
+
+  const instructions = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `<p>This tutorial shows the smallest adaptive experiment.</p>
+      <p>Each trial is an ordinary jsPsych button trial. <code>ado.design</code> is the design to show,
+      and <code>ado.update()</code> records the response.</p>`,
+    choices: ["Start"],
+  };
+
+  const choice = {
+    timeline: [
       {
-        "imports": {
-          "jspsych-ado": "./src/index.js",
-          "jspsych-ado/": "./src/"
-        }
-      }
-    </script>
-    </head>
-    <body></body>
-    <script type="module">
-        import { jsPsychADO } from "jspsych-ado";
-        import model from "jspsych-ado/models/hyperbolic/model.js";
+        type: jsPsychHtmlButtonResponse,
+        stimulus: () =>
+          `$${ado.design.r_ss} now, or $${ado.design.r_ll} in ${ado.design.t_ll} weeks?`,
+        choices: ["Sooner", "Later"],
+        on_finish: (data) => ado.update(data.response),
+      },
+    ],
+    loop_function: () => !ado.done,
+  };
 
-        const jsPsych = initJsPsych({
-            on_finish: () => jsPsych.data.displayData(),
-        });
-        window.jsPsych = jsPsych;
-
-        const design_grid = {
-            t_ss: [0],
-            t_ll: [1, 4, 12, 52],
-            r_ss: [100, 200, 400, 600],
-            r_ll: [800],
-        };
-
-        const stan = {
-            num_chains: 1,
-            num_warmup: 100,
-            num_samples: 200,
-            seed: 123,
-        };
-
-        const ado = jsPsychADO.createController(jsPsych, {
-            model,
-            design_grid,
-            stan,
-            n_trials: 6,
-        });
-
-        const instructions = {
-            type: jsPsychInstructions,
-            pages: [
-                "<p>This tutorial shows the smallest controller-style ADO pattern.</p>",
-                "<p>Each trial is an ordinary jsPsych button trial. The controller supplies the current design and records the response.</p>",
-            ],
-            show_clickable_nav: true,
-        };
-
-        const trial = {
-            type: jsPsychHtmlButtonResponse,
-            stimulus: () =>
-                `${ado.evaluateDesignVariable("r_ss")} now or ${ado.evaluateDesignVariable("r_ll")} later?`,
-            choices: ["Sooner", "Later"],
-            on_finish: (data) => ado.recordResponse(data.response),
-        };
-
-        const end_screen = {
-            type: jsPsychHtmlButtonResponse,
-            stimulus: "<h2>Finished</h2><p>The tutorial run is complete.</p>",
-            choices: ["SUBMIT"],
-        };
-
-        const adoTimeline = ado.createTimeline(trial);
-
-        jsPsych.run([instructions, ...adoTimeline, end_screen]);
-    </script>
-</html>
+  jsPsych.run([instructions, ado.preload(), choice]);
+</script>

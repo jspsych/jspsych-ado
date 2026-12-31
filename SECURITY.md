@@ -14,4 +14,6 @@ For non-sensitive bugs, use the [issue tracker](https://github.com/jspsych/jspsy
 
 ## Scope notes
 
-This library runs Adaptive Design Optimization entirely client-side and ships a Stan model compiled to WebAssembly (vendored under `core/tinystan/`, with per-model provenance in each `models/<name>/PROVENANCE.md`). There is no server component. The committed `.wasm` artifacts are a deliberate design choice; see `CONTRIBUTING.md` ("Working with Stan and WASM") for how they are built and verified.
+This library runs in the participant's browser; there is no server component. It ships a copy of
+[stanli](https://github.com/seantalts/stanli) in `core/stanli/`: a Stan compiler in JavaScript and a sampler in
+WebAssembly. `node scripts/stanli.mjs` checks that the copy is a published release plus the patch in that folder.

@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>scenario</title>
+<script>
+  // A script that does not arrive becomes an error with its address.
+  addEventListener("error", (e) => e.target.src && Promise.reject(Error(e.target.src)), true);
+  const query = new URLSearchParams(location.search); // ?run=<scenario>&jspsych=<version>
+  document.write(`<script src="https://unpkg.com/jspsych@${query.get("jspsych")}"><\/script>`);
+</script>
+<script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response@2.1.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-call-function@2.1.0"></script>
+<body></body>
+<script type="module">
+  import * as scenarios from "./scenarios.js";
+
+  let clicks = 0; // of a participant who presses the two buttons in turn
+  setInterval(() => {
+    const buttons = document.querySelectorAll("button.jspsych-btn:enabled");
+    if (buttons.length) buttons[clicks++ % 2].click();
+  }, 30);
+
+  try {
+    await scenarios[query.get("run")]();
+    window.outcome = "ok";
+  } catch (error) {
+    window.outcome = String(error?.stack ?? error);
+  }
+</script>
