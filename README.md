@@ -166,7 +166,7 @@ After each response the program is fitted to the trials so far. Then it gives th
 | A count                           | `[0, 1, 2, 3, 4, 5]`    | `array[N] int<lower=0, upper=5> y`                                                                  | the count                                                          |
 | A number, such as a reaction time | `{ min: 0, max: 5000 }` | `vector[N] y`                                                                                       | `data.rt`                                                          |
 
-With Caps Lock on, jsPsych records `"F"` instead of `"f"`.
+With Caps Lock on, jsPsych records `"F"` instead of `"f"`. A response is always one number: for the position of a click, that is its distance from a target, or the number of a cell in a grid ([recipe](https://jspsych.github.io/jspsych-ado/guides/recipes#use-the-position-of-a-click)).
 
 If nobody responds in time, jsPsych records `null`, and the expressions in the last column pass that on. Never calculate with a missing response: `null + 1` is 1, an answer. The exception is a go/no-go task, where not responding is an answer: `ado.update(data.response !== null)`. The console then warns in each trial without a response; ignore it.
 

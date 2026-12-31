@@ -166,6 +166,88 @@ simulation_options: () => ({
 }),
 ```
 
+## Use the position of a click
+
+A response is one number, but a click has two: across and down. Often one is enough, the distance between the click and
+the right place. In this example, the participant clicks where a dot was, and the design variable is `delay`, the time
+since then in seconds. The trial that shows the dot draws a random place for its center in the `stimulus` function,
+`target = { x, y }`, in pixels from the top left corner of the area. Keep 100 pixels away from the edges, because clicks
+outside the area do not count.
+
+```js
+responses: { min: 0, max: 400 },
+```
+
+```js
+const recall = {
+  type: jsPsychHtmlKeyboardResponse,
+  stimulus: `<div id="area" style="width: 400px; height: 400px; outline: solid"></div>`,
+  choices: [], // no key ends this trial
+  on_load: () => {
+    const finish = ({ offsetX: x, offsetY: y }) => {
+      const response = Math.max(1, Math.hypot(x - target.x, y - target.y));
+      jsPsych.finishTrial({ x, y, target, response });
+    };
+    document.querySelector("#area")?.addEventListener("click", finish);
+  },
+  on_finish: (data) => ado.update(data.response),
+  simulation_options: ado.simulate({ start: 20, growth: 5, guess: 0.05 }),
+};
+```
+
+`?.` and `[]` are there for simulated runs: these do not draw the area, and with `"NO_KEYS"`, their responses would count
+as missing. (In jsPsych's mode `"visual"` they do draw it, and wait for a click.) If you put anything into the area, give
+it the style `pointer-events: none`, because `offsetX` and `offsetY` count from the element that was clicked.
+
+If the errors across and down are independent, normal, equally large and centered on the target, the distance has a
+Rayleigh distribution, in which 0 is impossible: hence `Math.max(1, ...)`. In the program, with errors whose standard
+deviation grows with the delay:
+
+```stan
+real sigma = start + growth * delay[n];
+log_lik[n] = log_mix(guess, -log(400), rayleigh_lpdf(y[n] | sigma));
+```
+
+`guess` is the share of clicks at random. Do not leave it out: a single forgotten dot can double the estimates.
+
+**If both numbers matter,** for example because errors are larger across than down, divide the area around the target
+into 10 × 10 cells of 40 pixels, and let the response be the number of the cell:
+
+```js
+responses: Array.from({ length: 100 }, (_, i) => i),
+```
+
+```js
+// The column or row of an error, 0 to 9
+const part = (error) => Math.min(9, Math.max(0, Math.floor(error / 40) + 5));
+
+// in the trial:
+const response = part(x - target.x) + 10 * part(y - target.y);
+```
+
+In the program, `%` and `%/%` turn the number of the cell into its column and its row again. The errors are measured in
+cells there, not in pixels:
+
+```stan
+functions {
+  // Probability that a normal error is in column or row i.
+  // The first and the last one include everything beyond them.
+  real part(int i, real sigma) {
+    real low = i == 0 ? 0 : Phi((i - 5) / sigma);
+    real high = i == 9 ? 1 : Phi((i - 4) / sigma);
+    return high - low;
+  }
+}
+// ...
+real across = start_across + growth * delay[n]; // or growth_across
+real down = start_down + growth * delay[n]; // or growth_down
+real cell = part(y[n] % 10, across) * part(y[n] %/% 10, down);
+log_lik[n] = log(guess / 100 + (1 - guess) * cell);
+```
+
+Choose cells that are about as wide as the standard deviation of the errors. With six delays and 100 cells, an update
+takes about 0.1 seconds on a laptop, and longer with more of either.
+
 ## Add practice trials
 
 Create two procedures, each with its own `label` and its own `preload()`:
