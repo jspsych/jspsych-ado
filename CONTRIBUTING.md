@@ -54,15 +54,19 @@ There is no build step. The files in `src/` are the files that are published, so
 
 A task is not a part of the package: it is an ordinary jsPsych timeline, so a new one comes as a demo.
 
-1. Write `demos/<name>/index.html`, one page that imports `../../src/index.js`. Take a model from `models`, or put a
-   `.stan` file next to the page. A model belongs in the package only if other tasks can use it.
-2. Add a row to `demos/README.md`.
-3. Run `npm test`. It opens every demo in a browser and lets jsPsych's simulation answer it. For yours alone:
+1. Write `demos/<name>/index.html`, one page that imports `../../src/index.js`. Take a model from `models`, or write
+   it in the page as `risky_choice` does, so that one file is enough to copy. A model belongs in the package only if other
+   tasks can use it.
+2. People read the demos to learn and to copy. So write one named object for each screen, in the order of the session,
+   with plain lists and `if`, and leave out what the task does not need.
+3. Add a row to `demos/README.md`, and a card to `docs/src/components/Demos/index.tsx`.
+4. Run `npm test`. It opens every demo in a browser and lets jsPsych's simulation answer it. For yours alone:
    `node --test --test-name-pattern="<name>" tests/browser.test.mjs`
 
 ### Adding a model
 
-1. Write `src/models/<name>.stan`. The README describes what the program receives and must report.
+1. Write `src/models/<name>.stan`. [Writing a model](https://jspsych.github.io/jspsych-ado/guides/writing-a-model)
+   describes what the program receives and must report.
 2. Add its address to `models` in `src/index.js`, its name to `src/index.d.ts`, and a row to the README's table.
 3. Add the file's path, `src/models/<name>.stan`, to `tests/reference.json`, with numbers from another
    implementation, such as CmdStan:

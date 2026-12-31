@@ -14,25 +14,25 @@ import QuestionField from "@site/src/components/QuestionField";
 import styles from "./index.module.css";
 
 const EXPERIMENT = `const ado = createADO(jsPsych, {
-  model,
+  model: model,
   designs: { delay: [7, 30, 90, 365], amount: [15, 20, 30, 45, 70] },
   stop: { trials: 40 },
 });
 
 const choice = {
-  timeline: [
-    {
-      type: jsPsychHtmlButtonResponse,
-      stimulus: () =>
-        \`$10 now, or $\${ado.design.amount} in \${ado.design.delay} days?\`,
-      choices: ["Now", "Later"],
-      on_finish: (data) => ado.update(data.response),
-    },
-  ],
+  type: jsPsychHtmlButtonResponse,
+  stimulus: () =>
+    \`$10 now, or $\${ado.design.amount} in \${ado.design.delay} days?\`,
+  choices: ["Now", "Later"],
+  on_finish: (data) => ado.update(data.response),
+};
+
+const adaptive_trials = {
+  timeline: [choice],
   loop_function: () => !ado.done,
 };
 
-jsPsych.run([ado.preload(), choice]);`;
+jsPsych.run([ado.preload(), adaptive_trials]);`;
 
 const MODEL = `data {
   int<lower=0> N;                      // trials
@@ -46,9 +46,11 @@ parameters {
 }
 transformed parameters {
   vector[N] log_lik;
-  for (n in 1:N)
-    log_lik[n] = bernoulli_logit_lpmf(y[n] |
-      tau * (amount[n] / (1 + k * delay[n]) - 10));
+  for (n in 1:N) {
+    real value = amount[n] / (1 + k * delay[n]);
+    real log_odds = tau * (value - 10);
+    log_lik[n] = bernoulli_logit_lpmf(y[n] | log_odds);
+  }
 }
 model {
   k ~ lognormal(-4, 2);

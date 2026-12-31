@@ -77,7 +77,7 @@ that number grows as a power of the physical magnitude.
 | `s`             | The physical magnitude, more than 0 |
 
 The response is the **logarithm** of the participant's number, which must be above 0. It is not one of a few values, so
-this model needs a range:
+this model needs a range, as wide as its priors expect:
 
 ```js
 const ado = createADO(jsPsych, {
@@ -89,6 +89,10 @@ const ado = createADO(jsPsych, {
 
 // in the trial:
 on_finish: (data) => ado.update(Math.log(data.response)),
+// and for a simulated participant:
+simulation_options: ado.simulate({ loga: 1, b: 0.7, sigma: 0.2 }, (y) => ({
+  response: Math.exp(y),
+})),
 ```
 
 | Parameter | Meaning                                          | Prior                     |

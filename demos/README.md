@@ -2,6 +2,7 @@
 
 Complete experiments, one page each. They run at `https://jspsych.github.io/jspsych-ado/demos/<name>/`, or at
 `/demos/<name>/` on a static server started in the root of the repository (`npx http-server`, `python3 -m http.server`).
+In your own page, import from the address in the [quick start](../README.md#quick-start), not from `../../src/index.js`.
 
 | Demo                                                        | Shows                                                                                                              |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -13,7 +14,7 @@ Complete experiments, one page each. They run at `https://jspsych.github.io/jsps
 | [`line_length_discrimination`](line_length_discrimination/) | A choice between three options.                                                                                    |
 | [`halberda_dot_comparison`](halberda_dot_comparison/)       | Canvas trials; the model sees correct or incorrect, not the key. Needs a keyboard.                                 |
 | [`random_dot_motion`](random_dot_motion/)                   | The response time counts, too: the diffusion decision model, with jsPsych's random dots. Needs a keyboard.         |
-| [`magnitude_estimation`](magnitude_estimation/)             | A numeric response. Add `?simulate=data-only` for a simulated participant.                                         |
+| [`magnitude_estimation`](magnitude_estimation/)             | A number as the response, from a slider.                                                                           |
 
 With `?dots=1` at the end of the address, `delay_discounting` also shows what the model learns from each answer:
 [`posterior_dots.js`](posterior_dots.js) works in any experiment. The charts at the end of `delay_discounting` are

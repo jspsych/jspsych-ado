@@ -69,7 +69,7 @@ The values that the response, `y` in Stan, can take. Default: `[0, 1]`.
 ```js
 responses: [0, 1, 2]                      // a list
 responses: { min: 0, max: 5000 }          // any number
-responses: { min: 0, max: 5000, steps: 50 }
+responses: { min: 0, max: 5000, steps: 250 }
 ```
 
 A range is divided into 100 `steps` to compare the designs. The response itself is not rounded.
@@ -149,8 +149,9 @@ The values that Stan drew for `estimate()`, for charts and calculations of your 
 
 ```js
 // The probability that k is above 0.01
-const { k } = ado.draws();
-const probability = k.filter((value) => value > 0.01).length / k.length;
+const k = ado.draws().k;
+const above = k.filter((value) => value > 0.01);
+const probability = above.length / k.length;
 ```
 
 Numbers at the same position belong together. Before the first trial, they are from the priors, and until the model is
@@ -170,7 +171,9 @@ If the fit failed, there is also an `error`. `trial_count` is the number of tria
 ### preload()
 
 ```js
-jsPsych.run([instructions, ado.preload({ message: "One moment, please." }), choice]);
+const preload = ado.preload({ message: "One moment, please." });
+
+jsPsych.run([instructions, preload, adaptive_trials]);
 ```
 
 A trial that waits for the model and shows `message` meanwhile. It also checks the model: if the program does not
@@ -189,8 +192,8 @@ simulation_options: ado.simulate({ k: 0.02, tau: 0.1 }),
 
 For jsPsych's [simulation mode](https://www.jspsych.org/latest/overview/simulation/): a participant who follows the model
 with these parameters. If the trial records something other than `y`, add a function that turns `y` into it, such as
-`(y) => ({ response: y ? "j" : "f" })`. It works together with [`preload()`](#preload) and `jsPsych.simulate()`. See
-[Try the study before anybody takes part](/guides/recipes#try-the-study-before-anybody-takes-part).
+`(y) => ({ rt: y })`. It works together with [`preload()`](#preload) and `jsPsych.simulate()`. See
+[Try the study with simulated participants](/guides/recipes#try-the-study-with-simulated-participants).
 
 ### toJSON()
 

@@ -10,6 +10,9 @@ on:
 permissions:
   contents: read
 
+# One run after the other: two that wait for npm would otherwise finish in any order.
+concurrency: website-${{ github.ref }}
+
 jobs:
   build:
     name: Build the website
@@ -26,6 +29,12 @@ jobs:
           cache-dependency-path: docs/package-lock.json
       - run: npm ci
       - run: npm run build
+      # The examples on the site load the version in package.json from npm. After a release, wait until it is there.
+      - if: github.event_name == 'push'
+        timeout-minutes: 60
+        run: |
+          address="https://unpkg.com/jspsych-ado@$(node -p "require('../package.json').version")/src/index.js"
+          until curl -sfo /dev/null "$address"; do sleep 20; done
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: docs/build
@@ -35,7 +44,6 @@ jobs:
     if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
-    concurrency: pages
     permissions:
       pages: write
       id-token: write # Pages checks where a deployment comes from

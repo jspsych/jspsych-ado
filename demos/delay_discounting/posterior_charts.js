@@ -1,4 +1,7 @@
-/** One small chart per parameter: posterior mean (line) and +/- 1 SD (band) after each trial of ado.history. */
+/**
+ * One small chart per parameter: posterior mean (line) and +/- 1 SD (band) after each trial.
+ * To use it, copy this file and show what posteriorCharts(ado.history) returns. There is no need to read it.
+ */
 export function posteriorCharts(history) {
   const short = (v) => String(+v.toPrecision(3));
   const chart = (name) => {

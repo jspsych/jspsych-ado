@@ -12,6 +12,7 @@ transformed parameters {
   vector[N] log_lik;                   // log probability of each response
   for (n in 1:N) {
     real z = abs(n_blue[n] - n_yellow[n]) / (w * hypot(n_blue[n], n_yellow[n]));
+    // The chance of a correct response is Phi(z): lcdf is its logarithm, lccdf that of 1 - Phi(z).
     log_lik[n] = y[n] == 1 ? std_normal_lcdf(z |) : std_normal_lccdf(z |);
   }
 }

@@ -15,6 +15,9 @@ While the package is pre-1.0, minor versions may include breaking changes.
 - `demos/posterior_dots.js` shows them below a running experiment, as piles of dots that move with each answer
   ([example](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/?dots=1)). The README says how to turn it on in
   an experiment of your own while you test it.
+- The code of the demos is easier to follow. All demos have the same structure, each trial has a name, lists
+  are written out, and comments say what `ado.design` and `ado.update()` are for.
+- The demo `line_length_discrimination` and its model now count in pixels: `delta` is 1 to 20, for lines of 200.
 
 ## [0.4.0] - 2026-12-30
 
