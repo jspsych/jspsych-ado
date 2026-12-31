@@ -201,6 +201,9 @@ the formula is the one that you meant.
 - **No probability for a response.** After a response that the model calls impossible, the fit fails, and the trial
   teaches nothing. Give every response some probability, for example with a lapse rate, the share of trials in which the
   participant presses a button at random: write `lapse / 2 + (1 - lapse) * p` instead of `p`.
+- **A rating with a lapse rate.** Write `log_mix(lapse, -log(5), ordered_logistic_lpmf({y[n] + 1} | [eta]', cut))`, with
+  the braces and brackets; 5 is the number of options. Without them, the Stan engine makes a mistake (with
+  `ordered_probit_lpmf()` too), and `ado.preload()` says that the model block and `log_lik` disagree.
 - **A logarithm of 0.** In `inv_logit(slope * log(x[n]))` with `x = 0`, the result is right, but Stan cannot calculate
   the gradient, so the fit after every such trial fails, and that trial teaches nothing. Write `x[n] > 0 ? ... : 0`. For
   a lapse rate that can be 0, use `log_mix()` instead of `log_sum_exp()`.
