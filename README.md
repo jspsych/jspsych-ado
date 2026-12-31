@@ -24,7 +24,7 @@ You write the model in [Stan](https://mc-stan.org). The participant's browser co
 
 ## Quick start
 
-Save this as `study.html` and open it in a browser.
+Save this as `experiment.html` and open it in a browser. [Getting started](https://jspsych.github.io/jspsych-ado/getting-started) explains it step by step, and says what to do [before you collect data](https://jspsych.github.io/jspsych-ado/getting-started#before-you-collect-data).
 
 ```html
 <!doctype html>
@@ -39,31 +39,34 @@ Save this as `study.html` and open it in a browser.
 
   const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData("csv") });
 
+  // For each trial, ADO picks one of the most informative of these designs.
   const ado = createADO(jsPsych, {
     model: models.hyperbolic,
     designs: {
-      t_ss: 0,
-      t_ll: [2, 7, 14, 30, 90, 180, 365],
-      r_ss: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75],
-      r_ll: 80,
+      t_ss: 0, // days until the smaller amount (0 is now)
+      t_ll: [2, 7, 14, 30, 90, 180, 365], // days until the larger amount
+      r_ss: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75], // smaller amount
+      r_ll: 80, // larger amount
     },
     stop: { trials: 40 },
   });
 
+  // ado.design is what to show now.
+  // ado.update() learns from the response and picks the next design.
   const choice = {
-    timeline: [
-      {
-        type: jsPsychHtmlButtonResponse,
-        stimulus: () =>
-          `$${ado.design.r_ss} now, or $${ado.design.r_ll} in ${ado.design.t_ll} days?`,
-        choices: ["Now", "Later"], // the response is 0 or 1, and this model takes 1 as "later"
-        on_finish: (data) => ado.update(data.response),
-      },
-    ],
+    type: jsPsychHtmlButtonResponse,
+    stimulus: () => `$${ado.design.r_ss} now, or $${ado.design.r_ll} in ${ado.design.t_ll} days?`,
+    choices: ["Now", "Later"], // the response is 0 or 1, and this model takes 1 as "later"
+    on_finish: (data) => ado.update(data.response),
+  };
+
+  const adaptive_trials = {
+    timeline: [choice],
     loop_function: () => !ado.done,
   };
 
-  jsPsych.run([ado.preload(), choice]);
+  // ado.preload() waits until the model is ready.
+  jsPsych.run([ado.preload(), adaptive_trials]);
 </script>
 ```
 
@@ -71,15 +74,17 @@ Save this as `study.html` and open it in a browser.
 
 1. **Put `ado.preload()` before the first adaptive trial.** It waits until the model is ready, and stops with a message if the program does not compile or contradicts itself. It cannot know whether the formula is the one you meant. Loading starts at `createADO()`, so instructions before `ado.preload()` hide the wait.
 2. **Return `ado.update()` from the `on_finish` of the trial that collects the response**, so that jsPsych waits for the next design. Without `return`, the experiment ends at the first adaptive trial; without `ado.update()`, the same design comes again and again.
-3. **Read `ado.design` inside a function**, as `stimulus` does above. After `update()` it is already the next design, so feedback about the last answer uses `ado.history.at(-1)`.
+3. **Read `ado.design` inside a function**, as `stimulus` does above. After `update()` it is already the next design, so feedback about the last answer uses `ado.history.at(-1).design`.
 
 ## `createADO(jsPsych, config)`
+
+The [reference](https://jspsych.github.io/jspsych-ado/reference/create-ado) has examples and more details.
 
 | Option      | Default                                    |                                                                                                                                                                                                                                                            |
 | ----------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `model`     | _required_                                 | Stan code, or the address of a `.stan` file: `models` has the built-in ones, and `"my_model.stan"` is a file next to your page (which a page opened by double-clicking cannot read).                                                                       |
 | `designs`   | _required_                                 | `{ name: values, ... }` for every combination or, if values belong together, a list: `[{ size: 20, image: "a.png" }, ...]`. Numbers, and lists of numbers that are equally long, go to the model; text is only carried along. More designs, fewer repeats. |
-| `stop`      | _required_                                 | `{ trials: 40 }`, or also earlier, [when the estimates are precise](#recipes).                                                                                                                                                                             |
+| `stop`      | _required_                                 | `{ trials: 40 }`, or `{ trials: 40, sd: { log_k: 0.2, tau: 0.2 }, min_trials: 15 }` to stop earlier, [when the estimates are precise](https://jspsych.github.io/jspsych-ado/guides/recipes#stop-when-the-estimates-are-precise).                           |
 | `responses` | `[0, 1]`                                   | The values that the response, `y` in Stan, can take: a list, or a range `{ min, max, steps: 100 }` for any number.                                                                                                                                         |
 | `data`      |                                            | More data for the Stan program, such as the parameters of its priors.                                                                                                                                                                                      |
 | `strategy`  | `"ado"`                                    | `"random"` picks designs at random, as a comparison condition.                                                                                                                                                                                             |
@@ -87,17 +92,17 @@ Save this as `study.html` and open it in a browser.
 | `seed`      | random                                     | The same seed and responses give the same designs.                                                                                                                                                                                                         |
 | `label`     |                                            | A name for this procedure in the data.                                                                                                                                                                                                                     |
 
-| Member                          |                                                                                                                                                                                                                                                                                                                |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `design`                        | What to show next: a random one of the most informative designs (at least 90% as informative as the best or, if fewer than three are, one of the best three, but none less than half as informative). The design just shown is skipped if two others qualify. Also called `level`, as in jsPsych's staircases. |
-| `update(response)`              | Records the response and chooses the next design. `true` and `false` count as 1 and 0. `null` means that nobody responded: the trial counts but teaches nothing.                                                                                                                                               |
-| `done`, `stop_reason`           | Whether to stop, and why: `"trials"`, `"sd"` or `"error"`.                                                                                                                                                                                                                                                     |
-| `estimate()`                    | `{ k: { mean, sd, rhat }, ... }`, or `null` before the first trial.                                                                                                                                                                                                                                            |
-| `draws()`                       | The values that Stan drew for `estimate()`, for charts and calculations of your own: a `Float64Array` for each name. Values at the same position belong together. Before the first trial they are from the priors, and `null` until the model is ready.                                                        |
-| `history`, `trial_count`        | One `{ trial, design, information, response, estimate }` per trial, with an `error` if the fit failed.                                                                                                                                                                                                         |
-| `preload({ message })`          | The trial that waits for the model and shows `message` meanwhile. `await ado.ready()` is the same wait outside a timeline, but `simulate()` needs `preload()`.                                                                                                                                                 |
-| `simulate(parameters, respond)` | A simulated participant; see [Recipes](#recipes).                                                                                                                                                                                                                                                              |
-| `toJSON()`                      | The whole run, to save or to repeat.                                                                                                                                                                                                                                                                           |
+| Member                          |                                                                                                                                                                                                                                                                             |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `design`                        | What to show next: [one of the most informative designs](https://jspsych.github.io/jspsych-ado/guides/how-it-works#3-one-of-the-best-questions-is-asked-next), and not the one just shown if two others are about as good. Also called `level`, as in jsPsych's staircases. |
+| `update(response)`              | Records the response and chooses the next design. `true` and `false` count as 1 and 0. `null` means that nobody responded: the trial counts but teaches nothing. Never calculate with it: `null + 1` is 1, an answer.                                                       |
+| `done`, `stop_reason`           | Whether to stop, and why: `"trials"`, `"sd"` or `"error"`.                                                                                                                                                                                                                  |
+| `estimate()`                    | `{ k: { mean, sd, rhat }, ... }`, or `null` before the first trial.                                                                                                                                                                                                         |
+| `draws()`                       | The values that Stan drew for `estimate()`, for charts and calculations of your own: a `Float64Array` for each name. Values at the same position belong together. Before the first trial they are from the priors, and `null` until the model is ready.                     |
+| `history`, `trial_count`        | One `{ trial, design, information, response, estimate }` per trial, with an `error` if the fit failed.                                                                                                                                                                      |
+| `preload({ message })`          | The trial that waits for the model and shows `message` meanwhile. `await ado.ready()` is the same wait outside a timeline, but `simulate()` needs `preload()`.                                                                                                              |
+| `simulate(parameters, respond)` | A simulated participant; see [Recipes](#recipes). `respond` turns `y` into what the trial records, such as `(y) => ({ rt: y })`.                                                                                                                                            |
+| `toJSON()`                      | The whole run, to save or to repeat.                                                                                                                                                                                                                                        |
 
 `update()` also saves these columns with the trial:
 
@@ -134,13 +139,16 @@ data {
   array[N] int<lower=0, upper=1> y;    // the responses: 1 = this amount later, 0 = 10 now
 }
 parameters {
-  real<lower=0> k;
-  real<lower=0> tau;
+  real<lower=0> k;                     // how fast money loses its value with time
+  real<lower=0> tau;                   // consistency of the choices
 }
 transformed parameters {
-  vector[N] log_lik;
-  for (n in 1:N)
-    log_lik[n] = bernoulli_logit_lpmf(y[n] | tau * (amount[n] / (1 + k * delay[n]) - 10));
+  vector[N] log_lik;                   // log probability of each response
+  for (n in 1:N) {
+    real value = amount[n] / (1 + k * delay[n]);  // what the later amount is worth now
+    real log_odds = tau * (value - 10);           // of choosing it
+    log_lik[n] = bernoulli_logit_lpmf(y[n] | log_odds);
+  }
 }
 model {
   k ~ lognormal(-4, 2);
@@ -149,115 +157,52 @@ model {
 }
 ```
 
-After each response the program is fitted to the trials so far. Then it gives the probability of every response to every design, which shows how much each design can teach. The demo [`risky_choice`](https://github.com/jspsych/jspsych-ado/blob/main/demos/risky_choice/index.html) shows step by step how an experiment uses a program of its own.
+After each response the program is fitted to the trials so far. Then it gives the probability of every response to every design, which shows how much each design can teach.
 
-- Every parameter needs a prior: the first design is chosen from the priors alone. The number of parameters must not change during a session: if there is one for each trial, pass the number of trials as `data`.
-- `log_lik[n]` depends on trial `n` and the parameters only, so no `mean(delay)`. If your model learns from earlier trials, declare `int<lower=0> answered` in `data`: rows 1 to `answered` are the answered trials, in order, and every other row is one possible next trial. So row `n` may use rows 1 to `min(n - 1, answered)`. What is learned from, such as a reward, must be a design variable: trials without a response are left out, so row `n` need not be trial `n`. For hidden states, write the recursion by hand: `hmm_marginal()` is very slow here.
-- Give every response some probability, for example with a lapse rate. After a response that the model calls impossible (`negative_infinity()`), the fit fails. `ado.preload()` also tries impossible responses, so set no limits in the data blocks that they would break, such as `int<lower=0> left`.
-- A rating with a lapse rate needs braces and brackets, with 5 options: `log_mix(lapse, -log(5), ordered_logistic_lpmf({y[n] + 1} | [eta]', cut))`. Without them, the Stan engine calculates something else (with `ordered_probit_lpmf` too), and `ado.preload()` says that the model block and `log_lik` disagree.
-- Avoid `log(0)`, even where the result is right, as in `inv_logit(slope * log(x[n]))` for a blank trial with `x = 0`, or for a lapse rate of 0 in `log_sum_exp()`: Stan cannot calculate the gradient, so the fit after every such trial fails. Write `x[n] > 0 ? ... : 0`, or use `log_mix()`.
-- A program with the likelihood in `model` (`y ~ ...`) and `log_lik` in `generated quantities` works too. `ado.preload()` checks that the two agree.
-- Read the browser's console while you try the study. The Stan compiler's warnings are there, for example that `1 / 3` is 0.
-- Every parameter, and every other single number that the program computes, appears in `estimate()` and in the data. The elements of a vector are called `cut.1`, `cut.2`, ..., also in `stop.sd`. Give the numbers in `generated quantities` no limits (`real x`, not `real<upper=100> x`): if a single draw exceeds one, all estimates of that trial are missing.
+- `N`, `y` and `log_lik` always have these names. The design variables have the names that you use in `designs`.
+- Every parameter needs a prior, because the first design is chosen from the priors alone.
+- `log_lik[n]` depends on trial `n` and the parameters only, so no `mean(delay)`. There is a way for [models that learn from trial to trial](https://jspsych.github.io/jspsych-ado/guides/writing-a-model#models-that-learn).
+- Every response needs some probability, for example with a lapse rate: after an impossible one, the fit fails.
+- A response is always one number. The guide shows what `y` is for [ratings, counts and keys](https://jspsych.github.io/jspsych-ado/guides/writing-a-model#responses-other-than-yes-or-no), and how a choice and its response time become [one number](https://jspsych.github.io/jspsych-ado/guides/response-times).
+- Read the browser's console while you try the study. The warnings of the Stan compiler are there.
 
-| Response                          | `responses`             | `y` in Stan                                                                                         | `ado.update()`                                                     |
-| --------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| One of two buttons or keys        | `[0, 1]`                | `array[N] int<lower=0, upper=1> y`                                                                  | `data.response`, or `{ f: 0, j: 1 }[data.response?.toLowerCase()]` |
-| One of three buttons, a rating    | `[0, 1, 2]`             | `array[N] int<lower=0, upper=2> y`, and `y[n] + 1` in `categorical_lpmf` or `ordered_logistic_lpmf` | `data.response`                                                    |
-| A count                           | `[0, 1, 2, 3, 4, 5]`    | `array[N] int<lower=0, upper=5> y`                                                                  | the count                                                          |
-| A choice and its response time    | `{ min: -5, max: 5 }`   | `vector[N] y`: the time in seconds, negative after an error                                         | see the demo `random_dot_motion`, linked below                     |
-| A number, such as a response time | `{ min: 0, max: 5000 }` | `vector[N] y`                                                                                       | `data.rt`                                                          |
-
-With Caps Lock on, jsPsych records `"F"` instead of `"f"`. A response is always one number. So a choice and its response time are a time with a sign, as in the demo [`random_dot_motion`](https://github.com/jspsych/jspsych-ado/blob/main/demos/random_dot_motion/index.html), which has the diffusion decision model ([guide](https://jspsych.github.io/jspsych-ado/guides/response-times)). The position of a click is its distance from a target, or the number of a cell in a grid ([recipe](https://jspsych.github.io/jspsych-ado/guides/recipes#use-the-position-of-a-click)).
-
-If nobody responds in time, jsPsych records `null`, and the expressions in the last column pass that on. Never calculate with a missing response: `null + 1` is 1, an answer. The exception is a go/no-go task, where not responding is an answer: `ado.update(data.response !== null)`. The console then warns in each trial without a response; ignore it.
-
-A range only serves to compare designs; a response outside it is still used, with a warning in the console. If the console warns before the first trial that the model expects responses outside it, the range is too narrow, or one of its 100 `steps` is larger than the noise. With a time limit in the model, ignore this warning. For a measurement without a key press or click, set `data.rt` before `ado.update()`; while it is `null`, the number is ignored.
-
-A time limit removes the slowest response times and so biases the estimates. Set none, or tell the model about it: with `responses: { min: 0, max: 3000 }`, write `if (data.rt === null) data.rt = 3000` before `ado.update(data.rt)` (it is `undefined` if the block was ended during the trial), and use `lognormal_lccdf(3000 | ...)` for the trials with `y[n] >= 3000`.
+[Writing a model](https://jspsych.github.io/jspsych-ado/guides/writing-a-model) builds a program step by step, and lists [mistakes that are easy to make](https://jspsych.github.io/jspsych-ado/guides/writing-a-model#mistakes-that-are-easy-to-make). The demo [`risky_choice`](https://github.com/jspsych/jspsych-ado/blob/main/demos/risky_choice/index.html) is the finished experiment.
 
 ## Recipes
 
-**Try the study before anybody takes part.** In jsPsych's [simulation mode](https://www.jspsych.org/latest/overview/simulation/), the computer answers instead of a person. Add `simulation_options: ado.simulate({ k: 0.02, tau: 0.1 })` to the response trial, not inside a function, and start with `jsPsych.simulate(timeline)`. The option does nothing in a real run. The simulated participant follows the model with these parameters (a vector is given as `cut: [-1, 1]`), so you also see how many trials you need. With a range, all responses are within it, so nobody is late. To try a time limit, write the participant yourself: `simulation_options: () => ({ data: { rt: Math.exp(jsPsych.randomization.sampleNormal(mu, sigma)) } })`. If the trial records something other than `y`, add a function that turns `y` into it: `(y) => ({ rt: y })` for a response time, and for a key as below. Without an `rt`, the response time is 500 ms; it must be within the `trial_duration`.
+**Try the study before anybody takes part.** In jsPsych's [simulation mode](https://www.jspsych.org/latest/overview/simulation/), the computer answers instead of a person. Add `simulation_options: ado.simulate({ k: 0.02, tau: 0.1 })` to the trial that collects the response, and write `jsPsych.simulate` instead of `jsPsych.run`. The simulated participant follows the model with these parameters, so you also see [how many trials you need](https://jspsych.github.io/jspsych-ado/guides/recipes#try-the-study-with-simulated-participants).
 
-**See what each answer teaches the model.** Add this to your page, and open it with `?dots=1` at the end of its address ([example](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/?dots=1)):
+**See what each answer teaches the model.** Add this below `createADO()`, and open your page with `?dots=1` at the end of its address ([example](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/?dots=1)):
 
 ```js
-import { posteriorDots } from "https://unpkg.com/jspsych-ado@0.4.0/demos/posterior_dots.js";
-
-// After createADO(). For you, not for participants.
+// For you, not for participants.
 if (jsPsych.data.getURLVariable("dots")) {
-  posteriorDots(ado);
+  const view = await import("https://unpkg.com/jspsych-ado@0.4.0/demos/posterior_dots.js");
+  view.posteriorDots(ado);
 }
 ```
 
-Below the experiment, 100 dots for each parameter show where its value probably is. The first piles are the priors, which must cover every value that a participant may have. Then each answer moves some of the dots. Answer as one participant would, and check that `y` is the right value for your answer and that the dots move the right way: in the quick start, `k` gets smaller after "Later". If a pile never gets narrower or moves to one side, your answers teach nothing about that parameter: try other designs, or a simpler model. The data stay the same, and participants see nothing of this unless you send them an address with `dots`.
+Below the experiment, 100 dots for each parameter show where its value probably is. The first piles are the priors, and each answer moves some of the dots. Answer as one participant would, and check that `y` is the right value for your answer and that the dots move the right way: in the quick start, `k` gets smaller after "Later". The guide says [what else to check](https://jspsych.github.io/jspsych-ado/guides/recipes#see-what-each-answer-teaches-the-model). Participants see nothing of this unless you send them an address with `dots`.
 
-**Stop when the estimates are precise.**
+**More recipes**, each with its code:
 
-```js
-stop: { trials: 40, sd: { log_k: 0.2, tau: 0.2 }, min_trials: 15 },
-```
-
-This stops after 40 trials, or from the 15th on as soon as the posterior standard deviation of every listed parameter is below its limit. List the one for consistency (`tau`) too. Without it, a few answers that happen to agree can end the session of an inconsistent participant early, with an estimate that looks precise and is wrong. The standard deviations are estimates themselves, so set limits 10 to 20% below what you need. In the quick start, the limits above end 20 to 70% of the sessions within 25 trials, depending on the participant; try yours with simulated participants.
-
-**Correct or incorrect.** Compute the right key from the design, before `update()` changes it:
-
-```js
-const right_key = () => (ado.design.n_blue > ado.design.n_yellow ? "f" : "j");
-const wrong_key = () => (right_key() === "f" ? "j" : "f");
-// in the trial that collects the response:
-on_finish: (data) => {
-  if (data.response === null) return ado.update(null); // too slow
-  data.correct = jsPsych.pluginAPI.compareKeys(data.response, right_key()); // "F" is "f"
-  return ado.update(data.correct);
-},
-simulation_options: ado.simulate({ w: 0.2 }, (y) => ({ response: y ? right_key() : wrong_key() })),
-```
-
-**Several parts, several blocks.** Put fixation, stimulus, response and feedback in the same `timeline`, and call `update()` in the trial that collects the response. For practice and a main task, create two procedures, each with its own `preload()` and `label`.
-
-**A progress bar.** jsPsych counts a loop as one step. With a fixed number of trials, so without `sd`, write `{ timeline: [trial], repetitions: 40 }` instead of the loop.
-
-**Mix two procedures.** Each needs its own `preload()` and `label`.
-
-```js
-const tracks = jsPsych.adaptive.createInterleaved([small, large]);
-const question = ({ r_ss, r_ll, t_ll }) => `$${r_ss} now, or $${r_ll} in ${t_ll} days?`;
-const mixed = {
-  timeline: [
-    {
-      type: jsPsychHtmlButtonResponse,
-      stimulus: () => question(tracks.next().level), // picks the procedure: call it once per trial, and first
-      choices: () => ["Now", `In ${tracks.current.level.t_ll} days`], // everywhere else, use tracks.current
-      on_finish: (data) => tracks.update(data.response),
-    },
-  ],
-  loop_function: () => !tracks.done,
-};
-```
-
-One of the two can be a staircase of jsPsych, which takes only `true` or `false`, also when nobody responded. To simulate, write `const a = small.simulate(...), b = large.simulate(...)` and `simulation_options: () => (tracks.current === small ? a : b)`.
-
-**Save the whole run** in one row with `{ type: jsPsychCallFunction, func: () => ado.toJSON() }`. With the same version of the package, this repeats it in any browser, with the same designs and estimates unless a fit failed (`saved` is the `value` of that row):
-
-```js
-const again = createADO(jsPsych, saved.config);
-await again.ready();
-for (const { response } of saved.history) await again.update(response);
-```
-
-To continue a run in a second session, do this before `jsPsych.run()`, not during the experiment, and with more trials in total: `createADO(jsPsych, { ...saved.config, stop: { trials: 80 } })`.
+- [Stop when the estimates are precise](https://jspsych.github.io/jspsych-ado/guides/recipes#stop-when-the-estimates-are-precise)
+- [Show feedback about the last answer](https://jspsych.github.io/jspsych-ado/guides/recipes#show-feedback-about-the-last-answer), or [a fixation cross first](https://jspsych.github.io/jspsych-ado/guides/recipes#show-a-fixation-cross-first)
+- [Use the keyboard](https://jspsych.github.io/jspsych-ado/guides/recipes#use-the-keyboard), [score answers as correct or incorrect](https://jspsych.github.io/jspsych-ado/guides/recipes#score-answers-as-correct-or-incorrect), and [allow for missing responses](https://jspsych.github.io/jspsych-ado/guides/recipes#allow-for-missing-responses)
+- [Model response times](https://jspsych.github.io/jspsych-ado/guides/recipes#model-response-times) (a time limit biases the estimates, unless the model knows it), or [use the position of a click](https://jspsych.github.io/jspsych-ado/guides/recipes#use-the-position-of-a-click)
+- [Add practice trials](https://jspsych.github.io/jspsych-ado/guides/recipes#add-practice-trials), or [show a progress bar](https://jspsych.github.io/jspsych-ado/guides/recipes#show-a-progress-bar)
+- [Compare with random questions](https://jspsych.github.io/jspsych-ado/guides/recipes#compare-with-random-questions), or [mix two procedures](https://jspsych.github.io/jspsych-ado/guides/recipes#mix-two-procedures)
+- [Save the whole run](https://jspsych.github.io/jspsych-ado/guides/recipes#save-the-whole-run), to repeat it or to continue it later
 
 ## Browsers and hosting
 
 - Chrome 103, Firefox 100 and Safari 16.4 or later, with jsPsych 8.4 or later.
-- The first visit loads 3 MB (5.5 MB in a private window of Safari), or 9.6 MB from a server that does not compress files. With 3 MB, the model is ready after about 3 seconds at 25 Mbit/s, 5 at 9 Mbit/s and 18 at 1.6 Mbit/s. Later visits take less than one, if the server allows caching. JATOS sends 14 to 16 MB at every visit, so load the package from a CDN there.
-- `update()` adds to the gap between trials: on a laptop 0.02 to 0.1 seconds for up to 500 designs with two responses. Time and memory grow with the number of designs times the number of responses, and a range counts as its `steps`: 100 designs with a range take 0.15 to 0.35 seconds, and 500 take 0.6 seconds and 1.6 GB of memory.
+- The first visit loads 3 MB, and the model is ready after about 3 seconds at 25 Mbit/s. Later visits take less than one.
+- On a laptop, `update()` adds 0.02 to 0.1 seconds to the gap between trials with up to 500 designs and two responses. A range as `responses` takes [longer](https://jspsych.github.io/jspsych-ado/guides/browsers-and-hosting#how-long-it-takes).
 - Keep the full address of `src/index.js`, with the version, when you load the package from a CDN.
-- An ordinary `<script>` cannot contain `import` statements. There, write `import("https://unpkg.com/jspsych-ado@0.4.0/src/index.js").then(({ createADO, models }) => { ... })` around the experiment.
-- With a bundler: `npm install jspsych-ado`, then `import { createADO } from "jspsych-ado"`. Vite, webpack and jspsych-builder work; before version 8, Vite's development server needs `optimizeDeps: { exclude: ["jspsych-ado"] }`. With esbuild (`--format=esm`) or Rollup, also copy `worker.js`, `stanli.js`, `stanli-compiler.js` and `stanli.wasm` from `core/stanli`, and the folder `src/models`, next to your bundle. Parcel does not work.
-- A Content-Security-Policy must allow `'wasm-unsafe-eval'` in `script-src`. If the package comes from another origin, such as a CDN, also allow that origin in `script-src` and `connect-src`, and `blob:` in `worker-src`. With Vite, also allow `data:` in `connect-src`.
+- With a bundler: `npm install jspsych-ado`, then `import { createADO } from "jspsych-ado"`. Vite (from version 8), webpack and jspsych-builder work.
+
+[Browsers and hosting](https://jspsych.github.io/jspsych-ado/guides/browsers-and-hosting) has the details, also for older versions of Vite, esbuild and Rollup, JATOS, and sites with a Content-Security-Policy.
 
 Complete experiments are in [`demos/`](demos/). Coming from version 0.3? The [changelog](CHANGELOG.md) shows what replaces what.
 

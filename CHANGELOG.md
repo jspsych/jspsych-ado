@@ -18,6 +18,7 @@ While the package is pre-1.0, minor versions may include breaking changes.
 - The code of the demos is easier to follow. All demos have the same structure, each trial has a name, lists
   are written out, and comments say what `ado.design` and `ado.update()` are for.
 - The demo `line_length_discrimination` and its model now count in pixels: `delta` is 1 to 20, for lines of 200.
+- The README is shorter: details about models, recipes and hosting are now only in the guides of the new [website](https://jspsych.github.io/jspsych-ado/).
 
 ## [0.4.0] - 2026-12-30
 
