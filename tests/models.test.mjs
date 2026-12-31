@@ -52,7 +52,8 @@ test("a second worker starts only when the first has loaded the engine", async (
 test("after a run that failed, the engine is loaded again before the next one", async (t) => {
   const { mock } = t.mock.method(Worker.prototype, "postMessage");
   const run = await compile("data { int n; } parameters { real a; } model { a ~ normal(n, 1); }");
-  await assert.rejects(run({ n: 0 }, null, { chains: 2, warmup: 0, samples: 1e5, seconds: 0 }));
+  const endless = run({ n: 0 }, null, { chains: 2, warmup: 0, samples: 1e5, seconds: 0 });
+  await assert.rejects(endless, /The fit took more than 0 seconds/);
   assert.ok(mock.calls.every((call) => !call.this.onmessage)); // no worker is still busy with it
   assert.equal(new Set(mock.calls.map((call) => call.this)).size, 5); // the last two are new
   // The reason is not lost if that is not possible.

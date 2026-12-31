@@ -27,4 +27,5 @@ jobs:
           node-version: "24" # its npm can do trusted publishing
       - name: Tag must match package.json version
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
-      - run: npm publish --ignore-scripts --tag ${{ contains(github.ref_name, '-') && 'next' || 'latest' }}
+      # Without a tag, npm refuses to give "latest" to a version that is lower than a published one.
+      - run: npm publish --ignore-scripts ${{ contains(github.ref_name, '-') && '--tag next' || '' }}

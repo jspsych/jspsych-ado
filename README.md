@@ -183,7 +183,7 @@ A time limit removes the slowest reaction times and so biases the estimates. Set
 stop: { trials: 40, sd: { log_k: 0.2, tau: 0.2 }, min_trials: 15 },
 ```
 
-This stops after 40 trials, or from the 15th on as soon as the posterior standard deviation of every listed parameter is below its limit. List the one for consistency (`tau`) too. Without it, a few answers that happen to agree can end the session of an inconsistent participant early, with an estimate that looks precise and is wrong. The standard deviations are estimates themselves, so set limits 10 to 20% below what you need. In the quick start, the limits above end about half of the sessions within 25 trials; try yours with simulated participants.
+This stops after 40 trials, or from the 15th on as soon as the posterior standard deviation of every listed parameter is below its limit. List the one for consistency (`tau`) too. Without it, a few answers that happen to agree can end the session of an inconsistent participant early, with an estimate that looks precise and is wrong. The standard deviations are estimates themselves, so set limits 10 to 20% below what you need. In the quick start, the limits above end 20 to 70% of the sessions within 25 trials, depending on the participant; try yours with simulated participants.
 
 **Correct or incorrect.** Compute the right key from the design, before `update()` changes it:
 
@@ -236,7 +236,7 @@ To continue a run in a second session, do this before `jsPsych.run()`, not durin
 ## Browsers and hosting
 
 - Chrome 103, Firefox 100 and Safari 16.4 or later, with jsPsych 8.4 or later.
-- The first visit loads 3 MB (5.5 MB in a private window of Safari), or 9.6 MB from a server that does not compress files. With 3 MB, the model is ready after about 3 seconds at 25 Mbit/s, 5 at 9 Mbit/s and 18 at 1.6 Mbit/s. Later visits take less than one, if the server allows caching. JATOS sends about 14 MB at every visit, so load the package from a CDN there.
+- The first visit loads 3 MB (5.5 MB in a private window of Safari), or 9.6 MB from a server that does not compress files. With 3 MB, the model is ready after about 3 seconds at 25 Mbit/s, 5 at 9 Mbit/s and 18 at 1.6 Mbit/s. Later visits take less than one, if the server allows caching. JATOS sends 14 to 16 MB at every visit, so load the package from a CDN there.
 - `update()` adds to the gap between trials: on a laptop 0.02 to 0.1 seconds for up to 500 designs with two responses. Time and memory grow with the number of designs times the number of responses, and a range counts as its `steps`: 100 designs with a range take 0.15 to 0.35 seconds, and 500 take 0.6 seconds and 1.6 GB of memory.
 - Keep the full address of `src/index.js`, with the version, when you load the package from a CDN.
 - An ordinary `<script>` cannot contain `import` statements. There, write `import("https://unpkg.com/jspsych-ado@0.4.0/src/index.js").then(({ createADO, models }) => { ... })` around the experiment.

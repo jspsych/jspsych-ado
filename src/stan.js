@@ -36,6 +36,8 @@ export async function compile(code) {
     );
     return Promise.all(fits).catch(async (error) => {
       await load().catch(() => {}); // again: a run that takes too long ends the workers, which all procedures share
+      if (error.name === "TimeoutError")
+        throw new Error(`The fit took more than ${seconds} seconds.`);
       throw error;
     });
   };
