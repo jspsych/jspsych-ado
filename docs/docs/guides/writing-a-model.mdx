@@ -164,12 +164,14 @@ If you prefer a file of its own, save the program as `my_model.stan` next to you
 | One of two buttons or keys     | `[0, 1]`                | `array[N] int<lower=0, upper=1> y;` |
 | One of three buttons, a rating | `[0, 1, 2]`             | `array[N] int<lower=0, upper=2> y;` |
 | A count                        | `[0, 1, 2, 3, 4, 5]`    | `array[N] int<lower=0, upper=5> y;` |
+| A choice and its response time | `{ min: -5, max: 5 }`   | `vector[N] y;`                      |
 | A number, such as a duration   | `{ min: 0, max: 5000 }` | `vector[N] y;`                      |
 
 Buttons are numbered from 0, but Stan's `categorical_lpmf()` and `ordered_logistic_lpmf()` count from 1, so write
-`y[n] + 1` there. For keys, reaction times and clicks, see the recipes
-[Use the keyboard](/guides/recipes#use-the-keyboard), [Model reaction times](/guides/recipes#model-reaction-times) and
-[Use the position of a click](/guides/recipes#use-the-position-of-a-click).
+`y[n] + 1` there. For keys, response times and clicks, see the recipes
+[Use the keyboard](/guides/recipes#use-the-keyboard), [Model response times](/guides/recipes#model-response-times) and
+[Use the position of a click](/guides/recipes#use-the-position-of-a-click). How a choice and its response time become
+one number is in [Choice and response time](/guides/response-times).
 
 A range is only used to compare the designs. A response outside it still counts, with a warning in the console. If the
 console warns before the first trial that the model expects responses outside the range, the range is too narrow, or one

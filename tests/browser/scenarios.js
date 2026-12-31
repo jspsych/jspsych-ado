@@ -266,7 +266,7 @@ export async function simulated_choices() {
   measured(ado, truth);
 }
 
-/** The same if the response is a number, here a reaction time. */
+/** The same if the response is a number, here a response time. */
 export async function simulated_numbers() {
   const jsPsych = initJsPsych();
   jsPsych.randomization.setSeed("simulated");

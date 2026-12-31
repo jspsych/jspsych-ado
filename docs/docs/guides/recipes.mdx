@@ -10,7 +10,9 @@ response, as in [Getting started](/getting-started), and `settings` stands for y
 
 ## Try the study before anybody takes part
 
-Add `simulation_options` to the trial that collects the response, and start with `jsPsych.simulate()`:
+jsPsych has a [simulation mode](https://www.jspsych.org/latest/overview/simulation/), in which the computer answers
+instead of a person. `ado.simulate()` makes these answers follow your model, with parameters that you choose. Add it to
+the trial that collects the response as `simulation_options`, and start with `jsPsych.simulate()`:
 
 ```js {6,13-14}
 const choice = {
@@ -29,17 +31,17 @@ await jsPsych.simulate([ado.preload(), choice]);
 console.table(ado.history.map(({ estimate }) => estimate.k));
 ```
 
-The simulated participant follows your model with these parameters. At the end, the browser's console shows the estimate
-of `k` after every trial. From which one on is it close enough to 0.02? Do this a few times for several kinds of
-participants, including unusual ones, and you will know how many trials you need.
+At the end, the browser's console shows the estimate of `k` after every trial. From which one on is it close enough to
+0.02? Do this a few times for several kinds of participants, including unusual ones, and you will know how many trials you
+need.
 
 - You can leave `simulation_options` in the finished study. It does nothing in a real run.
 - Call `ado.simulate()` directly, not inside a function.
 - A vector is given as a list: `{ cut: [-1, 1] }`.
 - To get the same simulated run again, call `jsPsych.randomization.setSeed("1")` before `createADO()`.
 
-If the trial records something other than `y`, add a function that turns `y` into it. For a reaction time, that is
-`ado.simulate({ mu: 6.5, sigma: 0.3 }, (y) => ({ rt: y }))`. Without an `rt`, the simulated reaction time is 500 ms.
+If the trial records something other than `y`, add a function that turns `y` into it. For a response time, that is
+`ado.simulate({ mu: 6.5, sigma: 0.3 }, (y) => ({ rt: y }))`. Without an `rt`, the simulated response time is 500 ms.
 
 ## See what each answer teaches the model
 
@@ -159,9 +161,12 @@ anything from it. Never calculate with a missing response: in JavaScript, `null 
 In a go/no-go task, not responding is an answer. There, write `ado.update(data.response !== null)`, and ignore the
 warnings in the console.
 
-## Model reaction times
+## Model response times
 
-Give `responses` a range that is wide enough for every participant, and pass the reaction time to `ado.update()`:
+This is for a model of the response time alone. If the choice counts too, see
+[Choice and response time](/guides/response-times).
+
+Give `responses` a range that is wide enough for every participant, and pass the response time to `ado.update()`:
 
 ```js
 responses: { min: 0, max: 5000 },
@@ -174,7 +179,7 @@ on_finish: (data) => ado.update(data.rt),
 If the response is a number that does not come from a key press or a click, such as one that you measure yourself, set
 `data.rt` before `ado.update()`. While `data.rt` is `null`, jspsych-ado assumes that there was no response.
 
-**With a time limit,** the slowest reaction times are missing, which biases the estimates. Either set no limit, or tell
+**With a time limit,** the slowest response times are missing, which biases the estimates. Either set no limit, or tell
 the model about it. For a limit of 3 seconds, use `responses: { min: 0, max: 3000 }` and count a missing response as
 3,000 ms:
 

@@ -107,7 +107,8 @@ const config: Config = defineJspsychConfig({
   extraConfig: {
     stylesheets: [`${baseUrl}katex/katex.min.css`],
     // What the repository already says is not written again: in the pages, %VERSION% is the version of the package,
-    // %QUICK_START% the example of the README, which the tests run, %CHANGES% what is new in 0.4, and %FILE path% a file.
+    // %QUICK_START% the example of the README, which the tests run, %CHANGES% what is new in 0.4, %FILE path% a file, and
+    // %MODEL path% the Stan program in a demo.
     markdown: {
       preprocessor: ({ fileContent }) =>
         fileContent
@@ -121,6 +122,11 @@ const config: Config = defineJspsychConfig({
               .slice(1)
               .join("\n")
               .replaceAll("### ", "## "),
+          )
+          .replace(/%MODEL (.+?)%/g, (_, path) =>
+            read(path)
+              .match(/const model = `\n([^`]+)`/)![1]
+              .replace(/^ {4}/gm, ""),
           )
           .replace(/%FILE (.+?)%/g, (_, path) =>
             read(path)

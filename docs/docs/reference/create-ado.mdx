@@ -187,9 +187,9 @@ The same wait outside a timeline: `await ado.ready()`.
 simulation_options: ado.simulate({ k: 0.02, tau: 0.1 }),
 ```
 
-A participant who follows the model with these parameters. If the trial records
-something other than `y`, add a function that turns `y` into it, such as `(y) => ({ response: y ? "j" : "f" })`.
-It works together with [`preload()`](#preload) and `jsPsych.simulate()`. See
+For jsPsych's [simulation mode](https://www.jspsych.org/latest/overview/simulation/): a participant who follows the model
+with these parameters. If the trial records something other than `y`, add a function that turns `y` into it, such as
+`(y) => ({ response: y ? "j" : "f" })`. It works together with [`preload()`](#preload) and `jsPsych.simulate()`. See
 [Try the study before anybody takes part](/guides/recipes#try-the-study-before-anybody-takes-part).
 
 ### toJSON()

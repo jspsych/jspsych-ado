@@ -15,7 +15,7 @@ export default function Demo({ name }: { name: string }): React.ReactElement {
       ) : (
         <button type="button" onClick={() => setStarted(true)}>
           <Drawing demo={demo} />
-          <span>Take part</span>
+          <span>Take part{demo.keyboard && " (needs a keyboard)"}</span>
         </button>
       )}
     </div>

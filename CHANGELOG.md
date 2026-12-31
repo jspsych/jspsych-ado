@@ -8,6 +8,9 @@ While the package is pre-1.0, minor versions may include breaking changes.
 
 ## [Unreleased]
 
+- A new demo, [`random_dot_motion`](https://jspsych.github.io/jspsych-ado/demos/random_dot_motion/), learns from the
+  choice and from the response time, with the diffusion decision model. The guide
+  [Choice and response time](https://jspsych.github.io/jspsych-ado/guides/response-times) explains it.
 - `ado.draws()` gives the values that Stan drew for `estimate()`, for charts of your own.
 - `demos/posterior_dots.js` shows them below a running experiment, as piles of dots that move with each answer
   ([example](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/?dots=1)). The README says how to turn it on in

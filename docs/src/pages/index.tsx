@@ -167,7 +167,7 @@ export default function Home(): React.ReactElement {
 
         <section className={styles.section}>
           <div className={styles.column}>
-            <h2>Eight experiments to try and to copy</h2>
+            <h2>Nine experiments to try and to copy</h2>
             <Demos />
           </div>
         </section>

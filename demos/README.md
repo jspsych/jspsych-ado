@@ -12,6 +12,7 @@ Complete experiments, one page each. They run at `https://jspsych.github.io/jsps
 | [`size_discrimination`](size_discrimination/)               | A fixation cross before each adaptive response, a model of its own, and the estimate at the end. Needs a keyboard. |
 | [`line_length_discrimination`](line_length_discrimination/) | A choice between three options.                                                                                    |
 | [`halberda_dot_comparison`](halberda_dot_comparison/)       | Canvas trials; the model sees correct or incorrect, not the key. Needs a keyboard.                                 |
+| [`random_dot_motion`](random_dot_motion/)                   | The response time counts, too: the diffusion decision model, with jsPsych's random dots. Needs a keyboard.         |
 | [`magnitude_estimation`](magnitude_estimation/)             | A numeric response. Add `?simulate=data-only` for a simulated participant.                                         |
 
 With `?dots=1` at the end of the address, `delay_discounting` also shows what the model learns from each answer:

@@ -1,0 +1,250 @@
+---
+title: Choice and response time
+description: An experiment with moving dots that learns from the response times, too, with the diffusion decision model.
+---
+
+import Demo from "@site/src/components/Demo";
+import DiffusionModel from "@site/src/components/DiffusionModel";
+
+# Choice and response time
+
+How long somebody takes can say as much as what they answer. In this experiment, both decide which trial comes next.
+
+Some of the dots move to the left or to the right, and the others flicker at random. The participant says which way they
+move. jspsych-ado chooses the **coherence** of each trial, which is the share of the dots that move together. The model
+is the **diffusion decision model** (DDM) of [Ratcliff (1978)](https://doi.org/10.1037/0033-295X.85.2.59).
+
+<Demo name="random_dot_motion" />
+
+## The idea in words
+
+Noisy evidence adds up until it reaches one of two boundaries. Which one it reaches is the answer, and the time that this
+takes is part of the response time. Move the sliders to see what changes:
+
+<DiffusionModel />
+
+Three parameters describe a participant:
+
+- **Sensitivity** $$k$$: how well they see the motion. The average speed at which the evidence adds up, the **drift
+  rate** $$v$$, is roughly proportional to the coherence $$c$$, so the model says $$v = k \cdot c$$
+  ([Palmer, Huk, and Shadlen, 2005](https://doi.org/10.1167/5.5.1)).
+- **Boundary separation** $$a$$: how much evidence they wait for. Waiting for more takes longer, but means fewer errors.
+- **Nondecision time** $$t_0$$: the rest of the response time, to see the dots and to press the key.
+
+Two formulas say how many answers are correct, and how long an answer takes on average:
+
+$$
+p(\text{correct}) = \frac{1}{1 + e^{-a v}}
+$$
+
+$$
+\text{mean time} = t_0 + \frac{a}{2v} \tanh\!\Big(\frac{a v}{2}\Big)
+$$
+
+The first one contains $$k$$ and $$a$$ only as a product, because $$a v = a k c$$. So a participant who sees the motion
+well but hurries makes as many errors as one who sees it half as well and waits for twice the evidence. The choices alone
+cannot tell the two apart. The response times can.
+
+## Write the model
+
+This is the model as a program in [Stan](https://mc-stan.org). [Writing a model](/guides/writing-a-model) explains the
+parts that every such program has.
+
+```stan
+%MODEL demos/random_dot_motion/index.html%
+```
+
+**`y` is one number for both.** jspsych-ado takes one number per trial, so an error is a negative time: `0.65` is a
+correct answer after 0.65 seconds, and `-0.65` an error after the same time.
+
+**`wiener_lpdf()` is the diffusion.** It is Stan's function for the time at which the evidence reaches the upper boundary,
+here "correct". Its arguments are the response time, the boundary separation, the nondecision time, the starting point
+(0.5 is the middle), and the drift rate. The noise is always 1. (In many papers it is 0.1, so $$a$$ and $$v$$ are ten
+times smaller there.)
+
+## Write the experiment
+
+Give the model to `createADO()`, with the coherences that it can choose from:
+
+```js
+const ado = createADO(jsPsych, {
+  model: model,
+  designs: { coherence: [0.032, 0.064, 0.128, 0.256, 0.512] },
+  responses: { min: -5, max: 5 }, // the range of y, in seconds
+  stop: { trials: 40 },
+});
+```
+
+The dots are a trial with jsPsych's
+[plugin for random dots](https://github.com/jspsych/jspsych-contrib/blob/main/packages/plugin-rdk/docs/jspsych-rdk.md).
+Two of its settings make it adaptive:
+
+```js
+const dots = {
+  type: jsPsychRdk,
+  // highlight-next-line
+  coherence: () => ado.design.coherence,
+  // ... the direction, the keys, and what the dots look like
+  // highlight-start
+  on_finish: (data) => {
+    if (data.rt < 350 || data.rt > 5000) {
+      return ado.update(null);
+    }
+    let y = data.rt / 1000;
+    if (!data.correct) {
+      y = -y;
+    }
+    return ado.update(y);
+  },
+  // highlight-end
+};
+```
+
+- **`coherence`** is what jspsych-ado has chosen for this trial. jsPsych picks the direction at random.
+- **`on_finish`** makes one number of the answer and its time. The plugin has already checked the key: `data.correct`.
+- **`null`** means that the model learns nothing from this trial. Answers within 0.35 seconds are guesses, and after more
+  than 5 seconds, the participant probably took a break.
+
+The rest is as in [Getting started](/getting-started): `ado.preload()` prepares the model, and a `loop_function` repeats
+the trial until there were 40.
+
+If you change the settings of the dots, keep `RDK_type: 4`. With the types 1 to 3, the plugin counts whole dots, so a
+coherence of 3.2% would be 1 dot of 8, which is 12.5%. With coherences above 0.512, write
+`responses: { min: -5, max: 5, steps: 250 }`, because the times of such easy trials differ by less than one of the usual
+100 steps.
+
+<details>
+<summary>The whole experiment, to save as an HTML file and open in a browser</summary>
+
+```html
+%FILE demos/random_dot_motion/index.html%
+```
+
+</details>
+
+## What the response times change
+
+An easy trial is nearly always answered correctly, so the answer teaches little. But the time still shows how fast the
+evidence adds up. And in the hardest trials, where there is hardly any evidence, the time shows how much of it the
+participant waits for. So with the times, jspsych-ado chooses the two ends of the range more often. This is how often each
+coherence came in the first 40 trials, on average over 200 simulated participants:
+
+| Coherence         | 3.2% | 6.4% | 12.8% | 25.6% | 51.2% |
+| ----------------- | ---- | ---- | ----- | ----- | ----- |
+| Choices and times | 7    | 4    | 6     | 10    | 13    |
+| Choices alone     | 1    | 6    | 12    | 13    | 8     |
+
+After these 40 trials, the estimate of $$k$$ was 13% off on average with the times, and 31% without them.
+
+**Which coherence comes next matters little in this task.** When every level came equally often, the estimates were about
+as good. Adaptive trials help more where the right questions differ from person to person: between money now and money later,
+[14 adaptive questions are as good as 40 random ones](/#precision).
+
+## For your own study
+
+- **Try it with simulated participants**, as in [the first recipe](/guides/recipes#try-the-study-before-anybody-takes-part).
+  The plugin for the dots cannot be simulated, so use another one for the test. In `dots`, replace the first line:
+
+  ```js
+  type: jsPsychHtmlKeyboardResponse, // for the test only
+  stimulus: "",
+  simulation_options: ado.simulate({ k: 8, a: 1.4, t0: 0.4 }, (y) => {
+    return { rt: 1000 * Math.abs(y), correct: y > 0 };
+  }),
+  ```
+
+  In jsPsych's mode `"visual"`, every answer would count as an error.
+
+- **Let people practice first.** They get faster and less careful at the beginning, and the model does not know that.
+  [The first 50 trials or so are often practice](https://doi.org/10.3758/PBR.15.6.1218). For these, copy `dots` as
+  `practice_dots`, with `coherence: 0.5` and no `on_finish`. Copy `adaptive_trials` as `practice_trials`, with
+  `timeline: [fixation, practice_dots]`, and with `repetitions: 50` instead of the `loop_function`.
+- **Plan more than 40 trials.** In the simulations, $$k$$ was still 11% off after 60, and real participants are less
+  regular. 60 to 100 are a good start.
+- **Ask for speed and accuracy**, and show "Too fast" for a second after a very quick answer. The code is below this list.
+- **Keep out answers that are not decisions**, because the model does not expect any. The demo leaves out answers within
+  0.35 seconds: in [an online study with moving dots](https://doi.org/10.3758/s13414-021-02434-7)
+  ([data](https://doi.org/10.6084/m9.figshare.13567916)), only 48% of these were correct, so they were guesses.
+  [Ratcliff and Tuerlinckx (2002)](https://doi.org/10.3758/BF03196302) explain how to find the limit for another task, and
+  how to estimate the share of slower answers that are not decisions. In simulations, 5% of answers that came up to 2
+  seconds late made $$k$$ 18% too low.
+- **Make the dots equally fast on every screen.** The plugin moves them whenever the screen refreshes, so they are twice
+  as fast at 120 Hz as at 60 Hz. In the online study, 10 of 94 people had 120 Hz or more. The code is below this list, too.
+  For every trial, the plugin saves the milliseconds between two refreshes as `frame_rate`: about 17 at 60 Hz, and 8 at 120
+  Hz. Its warnings in the console, such as the one about `border_color`, are harmless.
+- **Compare only what was measured in the same way.** $$k$$ depends on the number, the size, and the speed of the dots,
+  and on practice.
+- **Fit the data again at the end.** In the full version of the model
+  ([Ratcliff and McKoon, 2008](https://doi.org/10.1162/neco.2008.12-06-420)), the drift rate, the starting point, and the
+  nondecision time also vary from trial to trial. That is too much to estimate from so few trials, but without it, $$k$$
+  was 24 to 37% too low and $$t_0$$ about 0.1 seconds too short in simulations with their values for moving dots.
+  Programs such as [HSSM](https://github.com/lnccbrown/HSSM) fit such versions, for all participants together (its `a` is
+  half of $$a$$ here).
+
+<details>
+<summary>Show "Too fast"</summary>
+
+```js
+const message = {
+  type: jsPsychHtmlKeyboardResponse,
+  stimulus: "Too fast",
+  choices: "NO_KEYS",
+  trial_duration: 1000,
+};
+
+const too_fast = {
+  timeline: [message],
+  conditional_function: () => {
+    const last = jsPsych.data.getLastTrialData().values()[0];
+    return last.rt < 350;
+  },
+};
+```
+
+jsPsych shows `too_fast` only if its `conditional_function` returns `true`. Put it into `adaptive_trials`:
+`timeline: [fixation, dots, too_fast]`.
+
+</details>
+
+<details>
+<summary>The same dots on every screen</summary>
+
+Load jsPsych's [browser check](https://www.jspsych.org/latest/plugins/browser-check/):
+
+```html
+<script src="https://unpkg.com/@jspsych/plugin-browser-check@2.1.0"></script>
+```
+
+This trial measures how often the screen refreshes. Put it into the timeline before the first dots:
+
+```js
+let refresh_rate;
+
+const check_screen = {
+  type: jsPsychBrowserCheck,
+  features: ["vsync_rate"], // refreshes per second
+  on_finish: (data) => {
+    refresh_rate = data.vsync_rate;
+  },
+};
+```
+
+In `dots` and `practice_dots`, change two lines. More groups take turns on a faster screen, so that each one still moves
+about every 50 milliseconds, and each group has fewer dots:
+
+```js
+number_of_sets: () => Math.round(refresh_rate / 20), // 3 at 60 Hz, 6 at 120 Hz
+number_of_dots: () => Math.round(480 / refresh_rate), // 8 at 60 Hz, 4 at 120 Hz
+```
+
+</details>
+
+**Another task** can use the same program. In place of the coherence, it takes any number to which the drift rate is roughly
+proportional, such as the difference between two prices. Two things have to change:
+
+- The number must be about as large as the coherence, at most about 0.5. Otherwise, Stan can get stuck far from the right
+  values, even if [the prior](/guides/writing-a-model#say-what-you-know-beforehand) of $$k$$ fits. For numbers up to 100,
+  write `real drift = k * number[n] / 200;`.
+- jsPsych's keyboard plugins do not set `data.correct`, so
+  [compare the key yourself](/guides/recipes#score-answers-as-correct-or-incorrect). If the number can be negative, `y` is
+  positive for the option that a positive number favors, and negative for the other.

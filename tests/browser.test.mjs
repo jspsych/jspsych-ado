@@ -37,7 +37,7 @@ const here = await serve(root);
 /** Open a page, wait until it sets window.outcome, and expect "ok" and no errors. */
 async function passes(address, prepare) {
   const page = await browser.newPage({ type: "window" }); // a tab behind another one is slowed down
-  page.setDefaultTimeout(60000);
+  page.setDefaultTimeout(120000); // GitHub's computers need up to four times as long as a laptop
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   if (prepare) await page.evaluateOnNewDocument(prepare);
@@ -58,23 +58,37 @@ test("the oldest supported jsPsych", () => scenario("interleaved", "8.4.0"));
 
 /** Lets jsPsych's own simulation answer an unchanged experiment, 20 times as fast, and with the same answers each time. */
 function simulate() {
-  const { setTimeout } = window;
+  const { setTimeout, performance } = window;
+  const now = performance.now.bind(performance);
   window.setTimeout = (callback, ms) => setTimeout(callback, ms / 20);
+  performance.now = () => 20 * now(); // so that a response time is the simulated one
   let real;
   Object.defineProperty(window, "initJsPsych", {
     set: (init) => (real = init),
     get: () => (options) => {
       const jsPsych = real(options);
       jsPsych.randomization.setSeed("demo");
+      if (window.jsPsychRdk)
+        // has no simulation mode of its own
+        jsPsychRdk.prototype.simulate = function (trial, mode, options, on_load) {
+          on_load();
+          this.trial(jsPsych.getDisplayElement(), trial);
+          jsPsych.pluginAPI.pressKey(
+            jsPsych.randomization.sampleWithReplacement(trial.choices, 1)[0],
+            700,
+          );
+        };
       const { run, simulate } = jsPsych; // simulate() calls this.run()
       jsPsych.run = async (timeline) => {
         jsPsych.run = run;
-        await simulate.call(jsPsych, timeline, "visual");
+        await simulate.call(jsPsych, timeline, location.hash.slice(1) || "visual");
         const rows = jsPsych.data.get().values();
         const has_dots = Boolean(document.querySelector("posterior-dots"));
+        // Above 0: without data.correct, all answers in random_dot_motion would be errors, so negative.
         window.outcome =
           rows.find((row) => row.ado_error)?.ado_error ??
-          (rows.some((row) => row.ado_rhat) && has_dots === location.search.includes("dots")
+          (rows.some((row) => row.ado_rhat && row.ado_response > 0) &&
+          has_dots === location.search.includes("dots")
             ? "ok"
             : document.body.innerText);
       };
@@ -88,6 +102,17 @@ describe("demos", { concurrency: 4 }, () => {
     if (entry.isDirectory())
       test(entry.name, () => passes(`${here}demos/${entry.name}/`, simulate));
   test("posterior_dots.js", () => passes(`${here}demos/delay_discounting/?dots=1`, simulate));
+  test("random_dot_motion with the simulated participant of its guide", async (t) => {
+    const folder = mkdtempSync(join(tmpdir(), "jspsych-ado-"));
+    t.after(() => rmSync(folder, { recursive: true }));
+    const guide = read("docs/docs/guides/response-times.mdx");
+    const [instead] = guide.match(/type: jsPsychHtmlKeyboardResponse, \/\/ for the test[^`]*/);
+    const demo = read("demos/random_dot_motion/index.html").replace("../../", here);
+    const page = demo.replace("type: jsPsychRdk,", () => instead);
+    assert.notEqual(page, demo);
+    writeFileSync(join(folder, "index.html"), page.replace("trials: 40", "trials: 5"));
+    await passes(`${pathToFileURL(join(folder, "index.html")).href}#data-only`, simulate);
+  });
 });
 
 test("one version number everywhere", () => {
