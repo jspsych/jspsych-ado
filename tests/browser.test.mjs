@@ -71,9 +71,12 @@ function simulate() {
         jsPsych.run = run;
         await simulate.call(jsPsych, timeline, "visual");
         const rows = jsPsych.data.get().values();
+        const has_dots = Boolean(document.querySelector("posterior-dots"));
         window.outcome =
           rows.find((row) => row.ado_error)?.ado_error ??
-          (rows.some((row) => row.ado_rhat) ? "ok" : document.body.innerText);
+          (rows.some((row) => row.ado_rhat) && has_dots === location.search.includes("dots")
+            ? "ok"
+            : document.body.innerText);
       };
       return jsPsych;
     },
@@ -84,6 +87,7 @@ describe("demos", { concurrency: 4 }, () => {
   for (const entry of readdirSync(join(root, "demos"), { withFileTypes: true }))
     if (entry.isDirectory())
       test(entry.name, () => passes(`${here}demos/${entry.name}/`, simulate));
+  test("posterior_dots.js", () => passes(`${here}demos/delay_discounting/?dots=1`, simulate));
 });
 
 test("one version number everywhere", () => {
@@ -99,11 +103,13 @@ test("the published files", async (t) => {
 
   await t.test("the README's first example, opened as a file, loads them from a CDN", async () => {
     const [, page] = read("README.md").match(/```html\n([\s\S]*?)```/);
+    const [, dots] = read("README.md").match(/```js\n([^`]*posteriorDots[^`]*)```/);
     const cdn = `https://unpkg.com/jspsych-ado@${version}/`;
     assert.ok(page.includes(cdn), `the example does not load ${cdn}`);
     const study = join(folder, "study.html");
-    writeFileSync(study, page.replace(cdn, await serve(join(folder, "node_modules/jspsych-ado"))));
-    await passes(pathToFileURL(study).href, simulate);
+    const published = await serve(join(folder, "node_modules/jspsych-ado"));
+    writeFileSync(study, page.replace("  jsPsych.run(", `${dots}$&`).replaceAll(cdn, published));
+    await passes(`${pathToFileURL(study).href}?dots=1`, simulate);
   });
 
   await t.test("build with Vite", async () => {

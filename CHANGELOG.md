@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 While the package is pre-1.0, minor versions may include breaking changes.
 
+## [Unreleased]
+
+- `ado.draws()` gives the values that Stan drew for `estimate()`, for charts of your own.
+- `demos/posterior_dots.js` shows them below a running experiment, as piles of dots that move with each answer
+  ([example](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/?dots=1)). The README says how to turn it on in
+  an experiment of your own while you test it.
+
 ## [0.4.0] - 2026-12-30
 
 Version 0.4 is a new interface and a new engine. There is no compatibility layer: an experiment written for 0.3 keeps

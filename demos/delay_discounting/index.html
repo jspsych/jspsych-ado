@@ -10,6 +10,7 @@
 <script type="module">
   import { createADO, models } from "../../src/index.js";
   import { posteriorCharts } from "./posterior_charts.js";
+  import { posteriorDots } from "../posterior_dots.js";
 
   const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
 
@@ -23,6 +24,11 @@
     },
     stop: { trials: 42 },
   });
+
+  // For you, not for participants: with ?dots=1 at the end of the address, see what each answer teaches the model.
+  if (jsPsych.data.getURLVariable("dots")) {
+    posteriorDots(ado);
+  }
 
   const instructions = {
     type: jsPsychHtmlButtonResponse,

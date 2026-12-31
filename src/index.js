@@ -31,7 +31,7 @@ export function createADO(jsPsych, config) {
   const history = [];
   const participants = []; // simulated ones: each predicts the response to the next design
   let run, simulated, drawn;
-  let estimate, scores; // from the last fit that worked
+  let estimate, posterior, scores; // from the last fit that worked
   let next; // the design to show, with its score
   let stop_reason = null;
   let pending = NOT_READY; // why `design` cannot be read now, or null
@@ -75,6 +75,8 @@ export function createADO(jsPsych, config) {
     );
     // Not later: the answers of a very consistent participant can look like a mistake in the model.
     if (!trials.length) await checkModel(fits[0], questions);
+    const draws = (name) => Float64Array.from(fits.flatMap((fit) => [...fit.columns[name]]));
+    posterior = Object.fromEntries(reported.map((name) => [name, draws(name)]));
     if (trials.length < stop.trials && scores.some(({ failed }) => failed > 0.05))
       console.warn(
         `jspsych-ado: log_lik is not a number for some parameter values. The next fits may leave them out, so the estimates can be wrong. ${whyNaN(chains[0].reason)}`,
@@ -219,6 +221,7 @@ export function createADO(jsPsych, config) {
       return structuredClone(history);
     },
     estimate: () => (history.length ? structuredClone(estimate) : null),
+    draws: () => structuredClone(posterior) ?? null,
 
     update(response) {
       isAwaited = false;

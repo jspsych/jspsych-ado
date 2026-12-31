@@ -63,6 +63,11 @@ export interface ADO<D extends Design = Design> {
   /** Posterior mean and standard deviation of each parameter; null before the first trial. */
   estimate(): Record<string, Estimate> | null;
   /**
+   * The draws behind `estimate()`, all chains one after another; before the first trial, those of the priors; null until
+   * the model is ready. The same position in every list is the same draw.
+   */
+  draws(): Record<string, Float64Array> | null;
+  /**
    * Record the response to `design` (null: there was none) and save it with the trial's data. Return this promise from
    * on_finish. It resolves to the next design, or to nothing when the experiment has ended.
    */

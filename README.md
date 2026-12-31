@@ -93,6 +93,7 @@ Save this as `study.html` and open it in a browser.
 | `update(response)`              | Records the response and chooses the next design. `true` and `false` count as 1 and 0. `null` means that nobody responded: the trial counts but teaches nothing.                                                                                                                                               |
 | `done`, `stop_reason`           | Whether to stop, and why: `"trials"`, `"sd"` or `"error"`.                                                                                                                                                                                                                                                     |
 | `estimate()`                    | `{ k: { mean, sd, rhat }, ... }`, or `null` before the first trial.                                                                                                                                                                                                                                            |
+| `draws()`                       | The values that Stan drew for `estimate()`, for charts and calculations of your own: a `Float64Array` for each name. Values at the same position belong together. Before the first trial they are from the priors, and `null` until the model is ready.                                                        |
 | `history`, `trial_count`        | One `{ trial, design, information, response, estimate }` per trial, with an `error` if the fit failed.                                                                                                                                                                                                         |
 | `preload({ message })`          | The trial that waits for the model and shows `message` meanwhile. `await ado.ready()` is the same wait outside a timeline, but `simulate()` needs `preload()`.                                                                                                                                                 |
 | `simulate(parameters, respond)` | A simulated participant; see [Recipes](#recipes).                                                                                                                                                                                                                                                              |
@@ -177,6 +178,19 @@ A time limit removes the slowest reaction times and so biases the estimates. Set
 ## Recipes
 
 **Try the study before anybody takes part.** Add `simulation_options: ado.simulate({ k: 0.02, tau: 0.1 })` to the response trial, not inside a function, and start with `jsPsych.simulate(timeline)`. The option does nothing in a real run. The simulated participant follows the model with these parameters (a vector is given as `cut: [-1, 1]`), so you also see how many trials you need. With a range, all responses are within it, so nobody is late. To try a time limit, write the participant yourself: `simulation_options: () => ({ data: { rt: Math.exp(jsPsych.randomization.sampleNormal(mu, sigma)) } })`. If the trial records something other than `y`, add a function that turns `y` into it: `(y) => ({ rt: y })` for a reaction time, and for a key as below. Without an `rt`, the reaction time is 500 ms; it must be within the `trial_duration`.
+
+**See what each answer teaches the model.** Add this to your page, and open it with `?dots=1` at the end of its address ([example](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/?dots=1)):
+
+```js
+import { posteriorDots } from "https://unpkg.com/jspsych-ado@0.4.0/demos/posterior_dots.js";
+
+// After createADO(). For you, not for participants.
+if (jsPsych.data.getURLVariable("dots")) {
+  posteriorDots(ado);
+}
+```
+
+Below the experiment, 100 dots for each parameter show where its value probably is. The first piles are the priors, which must cover every value that a participant may have. Then each answer moves some of the dots. Answer as one participant would, and check that `y` is the right value for your answer and that the dots move the right way: in the quick start, `k` gets smaller after "Later". If a pile never gets narrower or moves to one side, your answers teach nothing about that parameter: try other designs, or a simpler model. The data stay the same, and participants see nothing of this unless you send them an address with `dots`.
 
 **Stop when the estimates are precise.**
 

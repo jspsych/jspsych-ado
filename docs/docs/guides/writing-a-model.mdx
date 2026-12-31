@@ -198,7 +198,8 @@ the `model` block agree, and that `log_lik[n]` does not depend on trials that it
 the formula is the one that you meant.
 
 - **Buttons in the wrong order.** The first button is 0, so with `choices: ["Yes", "No"]`, "yes" is `y = 0`. No message
-  tells you, and simulated participants do not show it either: answer a few trials yourself and look at `ado_response`.
+  tells you, and simulated participants do not show it either: answer a few trials yourself and
+  [look at `y`](/guides/recipes#see-what-each-answer-teaches-the-model).
 - **No probability for a response.** After a response that the model calls impossible, the fit fails, and the trial
   teaches nothing. Give every response some probability, for example with a lapse rate, the share of trials in which the
   participant presses a button at random: write `lapse / 2 + (1 - lapse) * p` instead of `p`.

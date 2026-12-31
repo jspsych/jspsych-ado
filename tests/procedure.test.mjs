@@ -171,6 +171,26 @@ test("what is saved with a trial", async () => {
   assert.deepEqual(rows[1], expected, "saved with an earlier trial");
 });
 
+test("draws() are those behind estimate()", async () => {
+  // The answer 0 is impossible, so the fit after it fails.
+  const block = "for (n in 1:N) log_lik[n] = y[n] ? log_inv_logit(a) : negative_infinity();";
+  const model = program({ block, after: "real c = a + b;" });
+  const ado = createADO(jsPsych(), { model, designs: { x: 1 }, stop: { trials: 3 }, seed: 1 });
+  assert.equal(ado.draws(), null);
+  await ado.ready();
+  assert.equal(ado.draws().a.length, 1000); // from the priors
+  await ado.update(1);
+  ado.draws().a.fill(0); // a copy
+  const draws = ado.draws();
+  for (const [name, x] of Object.entries(draws))
+    assert.deepEqual(summarize([x.subarray(0, 500), x.subarray(500)]), ado.estimate()[name]);
+  const same = (c, i) => Math.abs(c - draws.a[i] - draws.b[i]) < 1e-9;
+  assert.ok(draws.c.every(same), "another draw at the same position");
+  await ado.update(0);
+  assert.deepEqual(ado.draws(), draws);
+  warnings.length = 0;
+});
+
 test("every chain counts, but the first fit is the same for everybody", async () => {
   const run = (options) => finished({ designs: { x: 4 }, stop: { trials: 2 }, ...options });
   const [{ history }, ...others] = await Promise.all([

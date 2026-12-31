@@ -280,3 +280,45 @@ export async function simulated_numbers() {
   await jsPsych.simulate([ado.preload(), until_done(ado, trial)], "data-only");
   measured(ado, truth);
 }
+
+/** demos/posterior_dots.js: the piles are the draws, and no more dots than necessary are marked as moved. */
+export async function dots() {
+  const { posteriorDots } = await import(`${origin}/demos/posterior_dots.js`);
+  const ado = { trial_count: 0, history: [] };
+  posteriorDots(ado);
+  for (const [[high, low, f = Number], y, text, median, moved] of [
+    [[1, 0], "", "0\n1\nb\n95%: 0.024 to 0.976", 88.2, 0],
+    [[0.5, 0], 0.333333, "0\n1\nb\n95%: 0.012 to 0.488", 44.2, 49],
+    [[1.1, 0], 0.666667, "0\nnew axis\n1.1\nb\n95%: 0.0265 to 1.07", 88.2, 53],
+    [[1.14, -0.01], 1, "0\n1.1 \u2192\nb\n95%: 0.0177 to 1.11", 92.2, 10],
+    [[-2, -7, Math.exp], 1.33333, "0.000912\nnew axis, log\n0.135\nb\n95%: 0.00103 to 0.12", 88.2, 88], // prettier-ignore
+    [[1005, 995], 1.66667, "995\nnew axis\n1005\nb\n95%: 995 to 1005", 88.2, 100],
+    [[1005, 994.6], 2, "\u2190 995\n1005\nb\n95%: 995 to 1005", 84.2, 9],
+    [[1005, 993], 2.33333, "993\nnew axis\n1005\nb\n95%: 993 to 1005", 88.2, 17],
+    [[440.5, 439.9], 2.66667, "439.9\nnew axis\n440.5\nb\n95%: 439.9 to 440.5", 88.2, 100],
+    [[1, -0.002, Math.sqrt], 3, "0.00283\nnew axis\n1\nb\n95%: 0.155 to 0.988 (1% NaN)", 124.2, 100], // prettier-ignore
+    [[0, 0], 3.33333, "0\nnew axis\n0\nb\n95%: 0 to 0", 0.2, 100],
+    [[1, 0], 3.66667, "0\nnew axis\n1\nb\n95%: 0.024 to 0.976", 88.2, 99],
+    [[NaN, NaN]],
+  ]) {
+    // Not sorted, because Stan's draws are not.
+    const b = Float64Array.from({ length: 500 }, (_, i) => f(high - ((high - low) * i) / 499));
+    ado.draws = () => ({ a: [3], b });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const root = document.querySelector("posterior-dots").shadowRoot;
+    const figure = root.querySelector("figure:last-child");
+    same(figure.hidden, !text);
+    if (!text) break;
+    const [title, design] = root.querySelectorAll("b, div");
+    const answer = `Trial ${ado.trial_count}: y = ${y}`;
+    same(title.innerText, y ? answer : "Before the first answer: the priors");
+    same(design.innerText, y && `x\u00a0${y}`);
+    same(figure.innerText, `${text}\nat first: 0.024 to 0.976`);
+    const x = [...figure.querySelectorAll("rect")].map((rect) => parseFloat(rect.style.x));
+    const marks = figure.querySelectorAll(".moved").length;
+    const points = figure.querySelector("path").getAttribute("d").match(/M-?\d/g)?.length ?? 0;
+    same([x.sort((a, b) => a - b)[50], marks, points], [median, moved, moved]);
+    const third = ++ado.trial_count / 3;
+    ado.history.push({ trial: ado.trial_count, design: { x: third }, response: third });
+  }
+}

@@ -41,6 +41,37 @@ participants, including unusual ones, and you will know how many trials you need
 If the trial records something other than `y`, add a function that turns `y` into it. For a reaction time, that is
 `ado.simulate({ mu: 6.5, sigma: 0.3 }, (y) => ({ rt: y }))`. Without an `rt`, the simulated reaction time is 500 ms.
 
+## See what each answer teaches the model
+
+Add this to your page, and open it with `?dots=1` at the end of its address, or `&dots=1` if there is already a `?`:
+
+```js
+import { posteriorDots } from "https://unpkg.com/jspsych-ado@%VERSION%/demos/posterior_dots.js";
+
+// After createADO(). For you, not for participants.
+if (jsPsych.data.getURLVariable("dots")) {
+  posteriorDots(ado);
+}
+```
+
+Below the experiment, 100 dots for each parameter show where its value probably is, and each answer moves some of them.
+[Try it with a demo](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/?dots=1). First decide which participant you
+are, for example one with a `k` of 0.005. Then answer as this one would, and check four things:
+
+- **The first piles are the priors.** They must cover every value that a participant may have.
+- **`y` is the right value for your answer**, for example 0 for the first button. If not, the response is translated
+  wrongly.
+- **The dots move the right way**, and in the end they are around your value. In the example of
+  [Getting started](/getting-started), `k` gets smaller after "Later". If `y` is right and they still move the other way,
+  look for a wrong sign in the program.
+- **Every pile gets narrower or moves to one side at some time.** If one never does, your answers teach nothing about
+  that parameter: try other designs, or a simpler model.
+
+The data stay the same, and participants see nothing of this unless you send them an address with `dots`. The dots cover
+what your experiment fixes to the lower edge of the window. With two procedures, call `posteriorDots()` for each, and
+scroll down if you see only one. In rare cases, one tall column appears and is gone after the next answer: the sampler got
+stuck. With npm, import from `jspsych-ado/demos/posterior_dots.js`, in TypeScript with `// @ts-ignore` above that line.
+
 ## Stop when the estimates are precise
 
 ```js
@@ -331,4 +362,5 @@ To continue somebody's run in a second session, do this before `jsPsych.run()`, 
 
 The demo [Money now or later](/demos) ends with charts of how the estimates developed. To draw them in an experiment of
 your own, copy `posterior_charts.js` from
-[its folder](https://github.com/jspsych/jspsych-ado/tree/main/demos/delay_discounting).
+[its folder](https://github.com/jspsych/jspsych-ado/tree/main/demos/delay_discounting). For charts of your own,
+[`ado.draws()`](/reference/create-ado#draws) has the values behind the estimates.

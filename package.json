@@ -23,11 +23,13 @@
   "types": "./src/index.d.ts",
   "exports": {
     ".": "./src/index.js",
+    "./demos/posterior_dots.js": "./demos/posterior_dots.js",
     "./package.json": "./package.json"
   },
   "files": [
     "src",
     "core/stanli",
+    "demos/posterior_dots.js",
     "CHANGELOG.md"
   ],
   "scripts": {

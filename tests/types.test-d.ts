@@ -17,6 +17,7 @@ const trial = {
 jsPsych.run([ado.preload({ message: "One moment" })]);
 const next: Promise<{ r_ss: number } | undefined> = trial.on_finish({ response: 1 });
 const k: number | undefined = ado.estimate()?.k.mean;
+const draws: Float64Array | undefined = ado.draws()?.k;
 
 // The other options, designs as a list, and a property that is not a number. An interface is accepted everywhere.
 interface Picture {

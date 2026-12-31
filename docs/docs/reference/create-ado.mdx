@@ -142,6 +142,21 @@ The current estimates, or `null` before the first trial:
 
 `rhat` near 1 is good: Stan's separate runs (chains) agree.
 
+### draws()
+
+The values that Stan drew for `estimate()`, for charts and calculations of your own. Each name has a list of numbers, a
+`Float64Array`:
+
+```js
+// The probability that k is above 0.01
+const { k } = ado.draws();
+const probability = k.filter((value) => value > 0.01).length / k.length;
+```
+
+Numbers at the same position belong together. Before the first trial, they are from the priors, and until the model is
+ready, `draws()` returns `null`. To watch them during an experiment, see
+[See what each answer teaches the model](/guides/recipes#see-what-each-answer-teaches-the-model).
+
 ### history and trial_count
 
 `history` has one entry for each trial:
