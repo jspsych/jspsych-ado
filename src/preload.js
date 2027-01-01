@@ -1,5 +1,5 @@
 // The "compile the model" trial: waits until the procedure is ready, or shows why it is not.
-export const VERSION = "0.4.0";
+export const VERSION = "0.5.0";
 
 /** What a participant sees when the experiment cannot go on. */
 export const failure = (title, error) =>

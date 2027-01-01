@@ -35,7 +35,7 @@ Save this as `experiment.html` and open it in a browser. [Getting started](https
 <link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
 
 <script type="module">
-  import { createADO, models } from "https://unpkg.com/jspsych-ado@0.4.0/src/index.js";
+  import { createADO, models } from "https://unpkg.com/jspsych-ado@0.5.0/src/index.js";
 
   const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData("csv") });
 
@@ -177,7 +177,7 @@ After each response the program is fitted to the trials so far. Then it gives th
 ```js
 // For you, not for participants.
 if (jsPsych.data.getURLVariable("simulate")) {
-  const study = await import("https://unpkg.com/jspsych-ado@0.4.0/demos/simulated_study.js");
+  const study = await import("https://unpkg.com/jspsych-ado@0.5.0/demos/simulated_study.js");
   await study.simulatedStudy(jsPsych, ado);
 }
 ```
@@ -189,7 +189,7 @@ Instead of the experiment, 40 simulated participants take part, with parameters 
 ```js
 // For you, not for participants.
 if (jsPsych.data.getURLVariable("dots")) {
-  const view = await import("https://unpkg.com/jspsych-ado@0.4.0/demos/posterior_dots.js");
+  const view = await import("https://unpkg.com/jspsych-ado@0.5.0/demos/posterior_dots.js");
   view.posteriorDots(ado);
 }
 ```

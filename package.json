@@ -1,6 +1,6 @@
 {
   "name": "jspsych-ado",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Adaptive Design Optimization for jsPsych: each trial shows one of the designs that are expected to teach you the most about this participant. Models are Stan programs that run in the browser.",
   "type": "module",
   "license": "MIT",
