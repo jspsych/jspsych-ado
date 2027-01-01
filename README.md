@@ -212,7 +212,7 @@ Below the experiment, 100 dots for each parameter show where its value probably 
 - The first visit loads 3 MB, and the model is ready after about 3 seconds at 25 Mbit/s. Later visits take less than one.
 - On a laptop, `update()` adds 0.02 to 0.1 seconds to the gap between trials with up to 500 designs and two responses. A range as `responses` takes [longer](https://jspsych.github.io/jspsych-ado/guides/browsers-and-hosting#how-long-it-takes).
 - Keep the full address of `src/index.js`, with the version, when you load the package from a CDN.
-- With a bundler: `npm install jspsych-ado`, then `import { createADO } from "jspsych-ado"`. Vite (from version 8), webpack and jspsych-builder work.
+- With a bundler: `npm install jspsych-ado`, then `import { createADO } from "jspsych-ado"`. Vite (from version 8), webpack and jspsych-builder (with jsPsych 8) work.
 
 [Browsers and hosting](https://jspsych.github.io/jspsych-ado/guides/browsers-and-hosting) has the details, also for older versions of Vite, esbuild and Rollup, JATOS, and sites with a Content-Security-Policy.
 

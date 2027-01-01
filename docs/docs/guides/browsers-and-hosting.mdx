@@ -57,9 +57,12 @@ An ordinary `<script>` without `type="module"` cannot contain `import` lines. If
 experiment like this:
 
 ```js
-import("https://unpkg.com/jspsych-ado@%VERSION%/src/index.js").then(({ createADO, models }) => {
+async function start() {
+  const { createADO, models } =
+    await import("https://unpkg.com/jspsych-ado@%VERSION%/src/index.js");
   // your experiment
-});
+}
+start();
 ```
 
 ## Install it with npm
@@ -72,12 +75,16 @@ npm install jspsych-ado
 import { createADO, models } from "jspsych-ado";
 ```
 
-| Bundler                          | What to do                                                                                                                                                            |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Vite                             | Nothing. Before version 8, its development server needs `optimizeDeps: { exclude: ["jspsych-ado"] }`.                                                                 |
-| webpack, jspsych-builder         | Nothing.                                                                                                                                                              |
-| esbuild (`--format=esm`), Rollup | Copy `worker.js`, `stanli.js`, `stanli-compiler.js`, and `stanli.wasm` from `node_modules/jspsych-ado/core/stanli`, and the folder `src/models`, next to your bundle. |
-| Parcel                           | It does not work with Parcel.                                                                                                                                         |
+| Bundler                          | What to do                                                                                                                                                                                                   |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Vite                             | Nothing. Before version 8, its development server needs `optimizeDeps: { exclude: ["jspsych-ado"] }`. Before version 7, its build needs `build: { target: "es2022" }` for the recipes with `await import()`. |
+| webpack                          | Nothing.                                                                                                                                                                                                     |
+| jspsych-builder                  | Its new projects have jsPsych 7, so update first: `npm install jspsych@8 @jspsych/plugin-fullscreen@2 @jspsych/plugin-html-keyboard-response@2 @jspsych/plugin-preload@2`.                                   |
+| esbuild (`--format=esm`), Rollup | Copy `worker.js`, `stanli.js`, `stanli-compiler.js`, and `stanli.wasm` from `node_modules/jspsych-ado/core/stanli`, and the folder `src/models`, next to your bundle. Do it again after every update.        |
+| Parcel                           | It does not work with Parcel.                                                                                                                                                                                |
+
+If your own model is in a file, write `model: new URL("./my_model.stan", import.meta.url).href`, so that Vite and webpack
+put the file into your build. With esbuild and Rollup, copy it, too.
 
 The package comes with types for TypeScript.
 

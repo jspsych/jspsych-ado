@@ -23,6 +23,9 @@ from their own repository, so change that line of `index.html` to the published 
 + import { createADO, models } from "https://unpkg.com/jspsych-ado@%VERSION%/src/index.js";
 ```
 
+In `delay_discounting`, also write `https://unpkg.com/jspsych-ado@%VERSION%/demos/` instead of `../` in the two lines for
+`?dots=1` and `?simulate=1`.
+
 If the folder contains only `index.html`, you can now open it with a double-click. The others need a web server, because
 a page that you open as a file cannot read the files next to it.
 

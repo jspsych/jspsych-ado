@@ -246,7 +246,8 @@ proportional, such as the difference between two prices. Three things have to ch
 
 - [The prior](/guides/writing-a-model#say-what-you-know-beforehand) of $$k$$ must suit the unit of the number, because the
   drift rate is their product. Numbers up to 100 are 200 times as large as the coherences here, so $$k$$ is 200 times as
-  small: `k ~ lognormal(log(0.04), 0.7)`.
+  small: `k ~ lognormal(log(0.04), 0.7)`. With numbers of 100 or more, also write
+  `responses: { min: -5, max: 5, steps: 250 }`.
 - The list should reach from small numbers to the largest that your task allows, because in this model the ends teach
   the most about everybody. [Simulated participants](/guides/recipes#find-the-right-designs-for-your-priors) show how
   close the estimates get with it.

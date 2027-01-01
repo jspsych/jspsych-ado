@@ -120,8 +120,8 @@ if (jsPsych.data.getURLVariable("dots")) {
 
 Below the experiment, 100 dots for each parameter show where its value probably is, and each answer moves some of them.
 [Try it with a demo](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/?dots=1). First decide which
-participant you are, for example one with a `k` of 0.005 per week, to whom $80 in a year is worth $63 now. Then answer
-as this one would, and check four things:
+participant you are, for example one with a `k` of 0.005 per week (0.0007 per day), to whom $80 in a year is worth $63
+now. Then answer as this one would, and check four things:
 
 - **The first piles are the priors.** They must cover every value that a participant may have.
 - **`y` is the right value for your answer**, for example 0 for the first button. If not, the response is translated
@@ -317,8 +317,8 @@ participants are wrong.
 A response is one number, but a click has two: across and down. Often one is enough, the distance between the click and
 the right place. In this example, the participant clicks where a dot was, and the design variable is `delay`, the time
 since then in seconds. The trial that shows the dot draws a random place for its center in the `stimulus` function,
-`target = { x, y }`, in pixels from the top left corner of the area. Keep 100 pixels away from the edges, because clicks
-outside the area do not count.
+`target = { x, y }`, in pixels from the top left corner of the area, with `let target;` above both trials. Keep 100
+pixels away from the edges, because clicks outside the area do not count.
 
 ```js
 responses: { min: 0, max: 400 },
@@ -536,5 +536,5 @@ To continue somebody's run in a second session, put these lines in place of your
 
 The demo [Money now or later](/demos) ends with charts of how the estimates developed. To draw them in an experiment of
 your own, copy `posterior_charts.js` from
-[its folder](https://github.com/jspsych/jspsych-ado/tree/main/demos/delay_discounting). For charts of your own,
-[`ado.draws()`](/reference/create-ado#draws) has the values behind the estimates.
+[its folder](https://github.com/jspsych/jspsych-ado/tree/main/demos/delay_discounting). The page then has to come from a
+web server. For charts of your own, [`ado.draws()`](/reference/create-ado#draws) has the values behind the estimates.

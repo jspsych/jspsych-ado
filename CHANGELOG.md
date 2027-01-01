@@ -6,10 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 While the package is pre-1.0, minor versions may include breaking changes.
 
+## [Unreleased]
+
+Only the demos have changed. They are not in the npm package, and the website already has the new versions.
+
+- Fixed in `delay_discounting` and `line_length_discrimination`: on a touch screen, the next question arrived with an
+  option that looked chosen.
+- Fixed in `halberda_dot_comparison`: with about 95 dots or more in one picture, the page froze.
+- Fixed in `size_discrimination` and `magnitude_estimation`: VS Code's Live Server showed the code of the page instead of
+  the experiment.
+
 ## [0.5.0] - 2027-01-01
 
 Experiments that follow the documentation of 0.4 work without changes. Only a run that was saved with 0.4
 (`ado.toJSON()`) has to be repeated or continued with 0.4, because 0.5 asks other questions after the same answers.
+With esbuild or Rollup, copy the files of the engine next to your bundle again.
 
 - A new demo, [`random_dot_motion`](https://jspsych.github.io/jspsych-ado/demos/random_dot_motion/), learns from the
   choice and from the response time, with the diffusion decision model. The guide
@@ -36,8 +47,6 @@ Experiments that follow the documentation of 0.4 work without changes. Only a ru
 - `line_length_discrimination` no longer takes the keys A, B and C, and `magnitude_estimation` has no option `?simulate=`
   any more. [The first recipe](https://jspsych.github.io/jspsych-ado/guides/recipes#try-the-study-with-simulated-participants)
   shows simulated participants in any experiment.
-- Fixed in the demos `delay_discounting` and `line_length_discrimination`: on a touch screen, the next question arrived
-  with an option that looked chosen.
 - The README is shorter: details about models, recipes and hosting are now only in the guides of the new [website](https://jspsych.github.io/jspsych-ado/).
 
 ## [0.4.0] - 2026-12-30

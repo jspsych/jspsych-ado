@@ -3,12 +3,14 @@
 export function drawDots(canvas, design) {
   const context = canvas.getContext("2d");
   const dots = [];
+  let distance = 50; // from one dot to the next, in pixels
 
   while (dots.length < design.n_blue + design.n_yellow) {
-    // Try a random place. With up to 32 dots, there is always room for one more.
+    // Try a random place. If there is hardly any room left, the dots may be closer together.
     const x = 70 + 660 * Math.random();
     const y = 70 + 460 * Math.random();
-    if (dots.some((dot) => Math.hypot(dot.x - x, dot.y - y) < 50)) {
+    if (dots.some((dot) => Math.hypot(dot.x - x, dot.y - y) < distance)) {
+      distance -= 0.01;
       continue; // too close to another dot
     }
     dots.push({ x: x, y: y });
