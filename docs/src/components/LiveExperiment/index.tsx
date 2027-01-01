@@ -96,7 +96,7 @@ export default function LiveExperiment(): React.ReactElement {
     if (ado.stop_reason === "error") setState({ ...START, phase: "failed" });
   }
 
-  const [most, value, least] = belief.map((log_k) => Math.round(worth(log_k, 30)));
+  const [most, value, least] = belief.map((log_k) => worth(log_k, 30));
   return (
     <figure className={styles.panel} data-phase={phase}>
       <figcaption>
@@ -127,8 +127,8 @@ export default function LiveExperiment(): React.ReactElement {
         {phase === "done" && (
           <div className={styles.result}>
             <p>
-              To you, $80 in a month is worth about <b>${value}</b> today, probably between ${least}{" "}
-              and ${most}.
+              To you, $80 in a month is worth about <b>${Math.round(value)}</b> today, probably
+              between ${Math.floor(least)} and ${Math.ceil(most)}.
             </p>
             <button type="button" onClick={start}>
               Start again

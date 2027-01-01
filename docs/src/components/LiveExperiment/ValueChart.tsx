@@ -66,8 +66,8 @@ export default function ValueChart({
 }): React.ReactElement {
   const [low, mean, high] = useGlide(belief);
   const band = [...line(low), ...line(high).reverse()];
-  const [most, value, least] = belief.map((log_k) => `$${Math.round(worth(log_k, 30))}`);
-  const label = `The estimated value today of $80, by delay. In a month, it is worth about ${value} today, with an 80% range from ${least} to ${most}.`;
+  const [most, value, least] = belief.map((log_k) => worth(log_k, 30));
+  const label = `The estimated value today of $80, by delay. In a month, it is worth about $${Math.round(value)} today, with an 80% range from $${Math.floor(least)} to $${Math.ceil(most)}.`;
   return (
     <svg className={styles.chart} viewBox="0 0 444 220" role="img" aria-label={label}>
       {[0, 40, 80].map((dollars) => (
