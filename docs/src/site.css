@@ -1,0 +1,113 @@
+/* Links in running text: their color alone does not set them apart. */
+main :is(p, li, td, dd) a:is([class=""], :not([class])) {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+main :is(p, li, td, dd) a:is([class=""], :not([class])):hover {
+  text-decoration-color: currentColor;
+}
+
+/* A walkthrough: an ordered list with a rail, as on the other sites of the jsPsych family. */
+.steps {
+  counter-reset: step;
+  margin: 2rem 0 2rem 0.95rem;
+  padding: 0;
+  list-style: none;
+}
+
+.steps > li {
+  position: relative;
+  counter-increment: step;
+  margin: 0;
+  padding: 0 0 1.75rem 1.5rem;
+  border-left: 2px solid var(--ifm-color-emphasis-300);
+}
+
+.steps > li:last-child {
+  padding-bottom: 0;
+  border-left-color: transparent;
+}
+
+.steps > li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: calc(-0.95rem - 1px);
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  color: var(--ifm-background-color);
+  background-color: var(--ifm-color-primary);
+  border-radius: 50%;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.steps > li > h3 {
+  margin: 0.1rem 0 0.75rem;
+}
+
+/* Docusaurus draws these as blue notes. */
+.markdown details {
+  --docusaurus-details-decoration-color: var(--ifm-color-primary);
+  --ifm-code-background: inherit;
+  --ifm-link-color: inherit;
+  --ifm-link-hover-color: inherit;
+  color: inherit;
+  background-color: var(--ifm-background-surface-color);
+  border-color: var(--ifm-color-emphasis-300);
+}
+
+/* Fits 80 characters beside the sidebar and the table of contents. */
+.markdown pre code {
+  font-size: 0.85rem;
+}
+
+/* Long names in tables break, but not in columns that are narrower than this. */
+.markdown td code {
+  overflow-wrap: anywhere;
+}
+
+.markdown td:has(code) {
+  min-width: 10.5rem;
+}
+
+.markdown td .katex {
+  white-space: nowrap;
+}
+
+/* Or a line could begin with the comma after a formula, or end with the bracket before it. */
+:not(.katex-display) > .katex .base {
+  display: inline;
+}
+
+:not(.katex-display) > .katex .strut {
+  display: none;
+}
+
+/* With large letters, a long formula scrolls, not the page. The padding keeps its letters whole. */
+.katex-display {
+  margin-bottom: 0.6em;
+  padding-block: 0.1em 0.4em;
+  overflow: auto hidden;
+}
+
+/* The longest formula fits a window of 320 px. */
+@media (width < 375px) {
+  .katex-display {
+    font-size: 0.84em;
+  }
+}
+
+/* The oranges of the theme have less than 3 to 1 on a light background. */
+:root[data-theme="light"] {
+  --jspsych-orange-dark: #dc720c;
+}
+
+:focus-visible {
+  outline-color: var(--jspsych-orange-ink);
+}

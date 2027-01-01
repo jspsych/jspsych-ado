@@ -1,0 +1,192 @@
+---
+title: createADO()
+description: The options of createADO() and the members of the procedure that it returns.
+---
+
+# createADO()
+
+```js
+const ado = createADO(jsPsych, options);
+```
+
+Creates an adaptive procedure that picks one of the most informative designs for each trial. It starts to load and
+compile the model at once and returns immediately; [`ado.preload()`](#preload) waits until the model is ready.
+
+`jsPsych` is what `initJsPsych()` returned. If there is a mistake in the options, `createADO()` throws an error that
+names the option. You will see it in the browser's console.
+
+## Options
+
+### model
+
+Required. The Stan program, as text or as the address of a `.stan` file:
+
+```js
+model: models.hyperbolic, // one that comes with the package
+model: `data { int<lower=0> N; ... } ...`, // the program itself
+model: "my_model.stan", // a file next to your page
+```
+
+A page that you open with a double-click cannot read a file next to it. See [Models](/reference/models) for the built-in
+ones and [Writing a model](/guides/writing-a-model) for your own.
+
+### designs
+
+Required. The possible questions, either as values that are combined or as a list:
+
+```js
+// every combination: 3 × 3 = 9 designs
+designs: { delay: [7, 30, 90], amount: [20, 40, 60], currency: "$" }
+
+// exactly these
+designs: [{ size: 20, image: "a.png" }, { size: 35, image: "b.png" }]
+```
+
+Numbers go to the model under these names, and so do `true` and `false`, and lists of numbers that are equally long.
+Text does not go to the model; it is there for you to use in the trial. With more designs, fewer questions come up
+twice.
+
+### stop
+
+Required. When to stop:
+
+```js
+stop: { trials: 40 }
+stop: { trials: 40, sd: { log_k: 0.2, tau: 0.2 }, min_trials: 15 }
+```
+
+- `trials`: the maximum number of trials.
+- `sd`: stop earlier, as soon as the posterior standard deviation of every parameter in this list is below its limit.
+- `min_trials`: the number of trials before that rule applies. Required with `sd`.
+
+[Stop when the estimates are precise](/guides/recipes#stop-when-the-estimates-are-precise) explains how to choose the
+limits.
+
+### responses
+
+The values that the response, `y` in Stan, can take. Default: `[0, 1]`.
+
+```js
+responses: [0, 1, 2]                      // a list
+responses: { min: 0, max: 5000 }          // any number
+responses: { min: 0, max: 5000, steps: 50 }
+```
+
+A range is divided into 100 `steps` to compare the designs. The response itself is not rounded.
+
+### data
+
+More data for the Stan program, such as the parameters of its priors: `data: { prior_mean: -4 }`. Declare them in the
+`data` block of the program.
+
+### strategy
+
+`"ado"` (default), or `"random"` to pick the designs at random, as a comparison condition.
+
+### sampler
+
+How Stan samples. Default: `{ chains: 2, warmup: 500, samples: 500 }`. The warmup must be at least 150. More samples
+make the choice of the next question a little better, but slower. The first question always uses the default.
+
+### seed
+
+A whole number. The same seed and the same responses give the same designs. By default it is drawn at random, and
+[`toJSON()`](#tojson) saves it.
+
+### label
+
+A name for this procedure. It is saved as `ado_label` in every row, which helps if an experiment has several procedures.
+
+## What it returns
+
+An adaptive procedure with the members that jsPsych's own
+[staircases](https://github.com/jspsych/jsPsych/blob/main/docs/reference/jspsych-adaptive.md) have (`procedure`,
+`label`, `level`, `done`, `stop_reason`, `trial_count`, `update()`, `estimate()`, `toJSON()`), and some more.
+
+### design
+
+The design to show next, for example `{ t_ss: 0, t_ll: 30, r_ss: 45, r_ll: 80 }`. Read it inside a function. It throws
+an error before [`preload()`](#preload) has finished. `level` is the same, under the name that all adaptive procedures
+of jsPsych share.
+
+[How it works](/guides/how-it-works#3-one-of-the-best-questions-is-asked-next) explains which design comes next.
+
+### update()
+
+```js
+on_finish: (data) => ado.update(data.response),
+```
+
+Records the response to `design`, saves it with the trial's data, and chooses the next design. It returns a promise, and
+`on_finish` must return that promise, so that jsPsych waits for the next design. Otherwise the experiment ends at the
+first adaptive trial with a message.
+
+- `true` and `false` count as 1 and 0.
+- `null` means that there was no response: the trial counts but teaches nothing. So does `undefined`, but only if the
+  trial's `rt` is `null`.
+- A number outside a range counts, with a warning in the console. Any other value that is not in
+  [`responses`](#responses) ends the experiment with a message.
+
+### done and stop_reason
+
+`done` is `true` when the procedure has ended. `stop_reason` says why: `"trials"`, `"sd"`, or `"error"`. Until then it
+is `null`.
+
+### estimate()
+
+The current estimates, or `null` before the first trial:
+
+```js
+{ k: { mean: 0.016, sd: 0.005, rhat: 1.0 }, tau: { ... }, log_k: { ... } }
+```
+
+`rhat` near 1 is good: Stan's separate runs (chains) agree.
+
+### history and trial_count
+
+`history` has one entry for each trial:
+
+```js
+{ trial: 1, design: { ... }, information: 0.5, response: 0, estimate: { ... } }
+```
+
+If the fit failed, there is also an `error`. `trial_count` is the number of trials so far.
+
+### preload()
+
+```js
+jsPsych.run([instructions, ado.preload({ message: "One moment, please." }), choice]);
+```
+
+A trial that waits for the model and shows `message` meanwhile. It also checks the model: if the program does not
+compile or contradicts itself, it shows the reason instead of starting the experiment. It is required before the first
+adaptive trial. Put it after your instructions, so that nobody has to look at the message for long.
+
+### ready()
+
+The same wait outside a timeline: `await ado.ready()`.
+
+### simulate()
+
+```js
+simulation_options: ado.simulate({ k: 0.02, tau: 0.1 }),
+```
+
+A participant who follows the model with these parameters. If the trial records
+something other than `y`, add a function that turns `y` into it, such as `(y) => ({ response: y ? "j" : "f" })`.
+It works together with [`preload()`](#preload) and `jsPsych.simulate()`. See
+[Try the study before anybody takes part](/guides/recipes#try-the-study-before-anybody-takes-part).
+
+### toJSON()
+
+The whole run: the settings with the seed, the history, the estimates, and the version of the package. See
+[Save the whole run](/guides/recipes#save-the-whole-run).
+
+## When something goes wrong
+
+- **A fit fails or takes more than 30 seconds.** That trial teaches nothing, `ado_error` says why, and the participant
+  goes on.
+- **There is a mistake in the experiment**, such as a response that is not in `responses`. The experiment ends with a
+  message, and jsPsych's `on_finish` still receives all data.
+- **There is an error in one of your own functions**, such as `data.response.toLowerCase()` when there was no response.
+  Then jsPsych stops without a message and without calling its `on_finish`, as in any experiment.

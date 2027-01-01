@@ -1,0 +1,301 @@
+---
+title: How it works
+description: How jspsych-ado chooses the next question, with the math behind it, and what that means for your study.
+---
+
+import PossibleParticipants from "@site/src/components/PossibleParticipants";
+import PossibleQuestions from "@site/src/components/PossibleParticipants/PossibleQuestions";
+
+# How it works
+
+Suppose you want to know how strongly somebody discounts money that they will get later. "$5 now, or $80 tomorrow?"
+tells you little, because nearly everybody waits. "$75 now, or $80 in a year?" tells you little, too, because nearly
+nobody does. The questions that teach you something are those whose answers you cannot predict yet, and which ones these
+are depends on the person.
+
+A fixed list of questions has to contain something for everybody, so each participant spends most of the time on
+questions that were meant for others. **Adaptive design optimization** (ADO) chooses each question with the help of the
+answers before it.
+
+## From one response to the next question
+
+After every response, the participant's browser fits your model to all responses so far, rates each possible question,
+and asks one of the best. Watch an example, and then be the participant yourself:
+
+<PossibleParticipants />
+
+The next three sections explain the steps. Every formula says the same as the sentence before it, so you can skip them
+all. A [table](#the-symbols-in-your-code) further down shows where you find the symbols in your code.
+
+### 1. The model is fitted to all responses so far
+
+Your model says how probable each response $$y$$ to a question is, if you know the participant's parameters $$\theta$$,
+the numbers that you want to find out. ADO calls a question a **design**, $$d$$. Take the built-in model
+[`hyperbolic`](/reference/models#hyperbolic), which is also the one in the figure: the value $$V$$ of money falls with
+the delay, and the larger the discount rate $$k$$, the faster it falls.
+
+$$
+V = \frac{\text{amount}}{1 + k \cdot \text{delay}}
+$$
+
+In the figure, $$k$$ is per day: with $$k = 0.01$$, $80 in 100 days is worth $40 today.
+
+The participant tends to choose what is worth more to them, and the larger $$\tau$$, the more consistently they do so:
+
+$$
+p(\text{later} \mid \theta, d) = \frac{1}{1 + e^{-\tau (V_\text{later} - V_\text{now})}}
+$$
+
+Read the left side as "the probability of 'later', given $$\theta$$ and $$d$$". Here, $$\theta$$ stands for $$k$$ and
+$$\tau$$ together, and $$d$$ for the whole question, two amounts and their delays.
+
+What you know about the parameters is a distribution. In the figure, it is the pile: each dot stands for 1% of the
+probability. Before the first trial, it is the **prior** of your model, $$p_0(\theta)$$: what you consider plausible
+before the first answer. Every response then changes it by Bayes' rule: values that predicted the response better than
+average count more than before, and the others less. The result is called the **posterior**:
+
+$$
+\underbrace{p_t(\theta)}_{\text{after trial } t}
+\;\propto\;
+\underbrace{p_{t-1}(\theta)}_{\text{before it}}
+\;\cdot\!
+\underbrace{p(y_t \mid \theta, d_t)}_{\text{how well } \theta \text{ predicted } y_t}
+$$
+
+This is what you see in the figure. The dots that would have given the same answer stay: their share in each column is
+how well that $$k$$ predicted the answer, the last factor. Then the probabilities have to add up to 1 again, so the
+other dots join them, and there are still 100. That is the sign $$\propto$$, "in proportion to".
+
+Some of the dots that stay are on the other side of the pile, because nobody is perfectly consistent. So if a
+participant presses the wrong button once, the right values are not lost, and later answers correct the estimate. The
+pile shows only $$k$$, but each dot has a $$\tau$$, too. If answers contradict each other, the model concludes that the
+participant is less consistent, and the pile can get wider again.
+
+For most models, nobody can calculate this distribution exactly. The figure approximates it on a fine grid of values,
+which works for two parameters, but not for many. So jspsych-ado uses [Stan](https://mc-stan.org), a program for
+Bayesian statistics, which draws a random sample from it. After every response, Stan starts again from the prior and
+multiplies it by the probability of every response so far, which comes to the same:
+
+$$
+p_t(\theta) \;\propto\;
+\underbrace{p_0(\theta)}_{\text{prior}}
+\;\cdot
+\underbrace{\prod_{i=1}^{t} p(y_i \mid \theta, d_i)}_{\text{all responses so far}}
+$$
+
+(In [models of learning](/guides/writing-a-model#models-that-learn), each of these probabilities also depends on the
+trials before it. Trials without a response are left out, and so are those after which
+[the fit failed](/reference/create-ado#when-something-goes-wrong).)
+
+By default, the sample has $$S = 1{,}000$$ sets of parameter values, $$\theta_1$$ to $$\theta_S$$. Each set is one value
+of $$k$$ and one of $$\tau$$: one possible participant, like a dot in the figure. If they are similar, you know a lot
+about the real one. If they are far apart, you do not. Their mean and standard deviation are saved with the trial. Early
+in a session, a few very large values of $$k$$ can dominate both. Then look at its logarithm, which is also the scale of
+the figure: `post_mean_log_k` and `post_sd_log_k`.
+
+### 2. Each possible question is rated
+
+For each question that you listed in [`designs`](/reference/create-ado#designs), the model says how probable each
+response is, once for each of the 1,000 possible participants. A good question is one whose answer will make the pile
+narrower. For that, two things have to come together:
+
+- **You cannot predict the answer yet.** If all of them would wait, you do not have to ask.
+- **You could if you knew the parameters.** Each of them has a clear preference, but they disagree. Then the answer
+  tells you which ones to keep. If they all tossed a coin, you would learn nothing from the answer.
+
+The **entropy** of an answer says how uncertain it is. It is 0 if you know the answer already, and largest if all
+answers are equally probable. For two answers, that is 0.69 (log is the natural logarithm):
+
+$$
+H(y) = -\sum_y p(y) \, \log p(y)
+$$
+
+The sum runs over the possible answers: your [`responses`](/reference/create-ado#responses), 0 and 1 by default. The
+average over the 1,000 possible participants says how probable each answer is now:
+
+$$
+p(y \mid d) = \frac{1}{S} \sum_{s=1}^{S} p(y \mid \theta_s, d)
+$$
+
+The **rating** of a question is how uncertain the answer is now, minus how uncertain it would still be, on average, if
+you knew the parameters. The difference is what the answer can teach you about them. In the formula, it is the entropy
+of the average prediction, minus the average entropy of the 1,000 predictions:
+
+$$
+I(d) =
+\underbrace{H(y \mid d)}_{\text{uncertain now}}
+\;-\;
+\underbrace{\frac{1}{S} \sum_{s=1}^{S} H(y \mid \theta_s, d)}_{\text{still uncertain if you knew } \theta}
+$$
+
+It is called the **mutual information** of the response and the parameters. Three simple cases show what it does:
+
+| What the 1,000 possible participants would do     | Entropy now | Entropy if you knew $$\theta$$ | Rating |
+| ------------------------------------------------- | ----------- | ------------------------------ | ------ |
+| All are sure: "later"                             | 0           | 0                              | 0      |
+| All toss a coin                                   | 0.69        | 0.69                           | 0      |
+| All are sure, but half say "later" and half "now" | 0.69        | 0                              | 0.69   |
+
+Real questions lie in between:
+
+<PossibleQuestions />
+
+Even the best question stays below 0.69, because some of the 100 are not sure: mostly those in the middle of the pile,
+where both colors stand in the same column.
+
+The rating is also how much narrower you can expect the distribution of the parameters to be after the answer, as
+[Lindley](https://doi.org/10.1214/aoms/1177728069) described in 1956. The entropy of a distribution says how wide it is:
+$$H(\theta)$$ is the entropy now, and $$H(\theta \mid y, d)$$ the entropy after the answer $$y$$.
+
+$$
+I(d) = H(\theta) - \sum_y p(y \mid d) \, H(\theta \mid y, d)
+$$
+
+This is an average over the possible answers: after a surprising one, the distribution can also be wider.
+
+The rating is about all parameters together. So the next question may be one on which most of the dots agree: an answer
+against them would say something about $$\tau$$, the consistency of the choices, even if you only care about $$k$$.
+
+The rating of the question that you asked is saved with every trial as `ado_information`, in nats, the unit that goes
+with the natural logarithm. With two possible answers, no rating is above 0.69 nats, or one bit: the answer rules out
+half of what was possible. With 0.1 nats, like the question with $20 in the second figure, it rules out about a tenth.
+During a session, the ratings fall, because there is less left to learn, but not from every trial to the next.
+
+<details>
+<summary>If the response is a measurement, such as a reaction time</summary>
+
+Then the sum over $$y$$ runs over small steps. The range that you give as [`responses`](/reference/create-ado#responses)
+is divided into 100 `steps`, and the probability of a step is the probability density in its middle, times its width.
+After the first trial, the steps cover only the part of the range in which the previous fit expected responses, with a
+wide margin, so they become finer as you learn more (but not for
+[models of learning](/guides/writing-a-model#models-that-learn), such as reinforcement learning). All responses outside
+the steps count together as one more.
+
+</details>
+
+### 3. One of the best questions is asked next
+
+jspsych-ado picks at random among the questions with at least 90% of the highest rating, like the highlighted bars in
+the second figure. If fewer than three get that far, it picks among the best three, as long as they have at least half
+of the highest rating. With the highest rating $$I_1$$ and the third highest $$I_3$$, these are the questions with
+
+$$
+I(d) \;\ge\; \min\big(\, 0.9 \, I_1, \; \max(0.5 \, I_1, \; I_3) \,\big)
+$$
+
+The question that was just asked is left out if two others qualify.
+
+Why not simply the best one? Because then the same question often comes several times in a row, or two of them take
+turns for much of the session. That is odd for the participant, and it makes the estimates only a little more precise.
+
+The rating looks only one question ahead. It does not plan a series of questions.
+
+The first question is chosen in the same way, from the prior alone. The session ends after
+[`stop.trials`](/reference/create-ado#stop) trials. If you set limits with `stop.sd`, it can end earlier: as soon as the
+standard deviation of every parameter that you list there, its `post_sd_` in the data, is within its limit, but not
+before `stop.min_trials`.
+
+<details>
+<summary>If you know the papers on ADO</summary>
+
+They call the rating the **utility** $$U(d)$$, or the expected information gain. They write it with capital letters,
+which mean that the average over all values is already taken. The two formulas from above are the last two lines:
+
+$$
+\begin{aligned}
+U(d) &= I(\Theta; Y \mid d) \\
+&= H(Y \mid d) - H(Y \mid \Theta, d) \\
+&= H(\Theta) - H(\Theta \mid Y, d)
+\end{aligned}
+$$
+
+In the last line, the entropies are integrals instead of sums, because a parameter can have any value. Only their
+difference has a meaning.
+
+Two things are different in jspsych-ado. ADOpy averages over a grid of parameter values, as the figures on this page do,
+and jspsych-ado over the 1,000 sets from Stan. With `hyperbolic`, its ratings are off by about 0.01 nats on average. And
+the papers ask the best question, $$d^*$$, while jspsych-ado asks one of the best.
+
+</details>
+
+## The symbols in your code
+
+| Symbol                  | Meaning                                        | Where you find it                            |
+| ----------------------- | ---------------------------------------------- | -------------------------------------------- |
+| $$\theta$$              | The parameters                                 | `parameters` in Stan, such as `k` and `tau`  |
+| $$p_0(\theta)$$         | The prior                                      | `k ~ lognormal(-4, 2)` in the `model` block  |
+| $$p_t(\theta)$$         | The posterior: what you know after trial $$t$$ | `ado.estimate()`, `post_mean_k`, `post_sd_k` |
+| $$d$$                   | A design: one possible question                | `designs`, `ado.design`                      |
+| $$y$$                   | A response                                     | `y` in Stan, `responses`, `ado_response`     |
+| $$p(y \mid \theta, d)$$ | The likelihood                                 | `log_lik[n]` is its logarithm                |
+| $$S$$                   | How many sets of parameter values Stan draws   | `sampler`: `chains` × `samples`              |
+| $$I(d)$$                | The rating: the mutual information, in nats    | `ado_information`                            |
+
+## Everything runs in the browser
+
+[stanli](https://github.com/seantalts/stanli), a compiler and sampler for Stan, compiles your program in the
+participant's browser and fits it in the background, so the page stays responsive. On a laptop, choosing the next
+question takes 0.02 to 0.1 seconds for up to 500 designs with two responses.
+[Browsers and hosting](/guides/browsers-and-hosting) has the details.
+
+## What this means for your study
+
+**The questions are only as good as the model.** They are chosen to teach you something about the parameters of _your_
+model. If the model does not describe a participant, ADO does not notice, and it may never ask the question that would
+have shown it. So ask everybody a few fixed questions as well, or run part of a pilot study with
+[`strategy: "random"`](/reference/create-ado#strategy).
+
+**Every participant sees different questions.** So do not compare how often two groups chose "later": the questions
+adapted to each participant. Compare the parameters.
+
+**You can fit your model as usual.** Each question was chosen because of earlier answers, and those are in the data,
+too. For a Bayesian analysis, it therefore makes no difference whether the questions were chosen along the way or fixed
+in advance. Maximum likelihood works, too, but with few trials it
+[overestimates](https://doi.org/10.1016/j.jmp.2025.102899) how consistent the choices are ($$\tau$$, or the slope of a
+psychometric function), a little more than if the same questions had been fixed in advance.
+
+**In the end, fit all participants together.** `post_mean_k` and the other estimates in the data come from one
+participant's answers alone, and depend on the prior if there were few trials. So fit a
+[hierarchical](https://mc-stan.org/docs/stan-users-guide/regression.html#hierarchical-regression) version of your model
+for the final analysis: as in a mixed model, each participant has parameters of their own, and these come from a common
+distribution. For `hyperbolic`, the R package hBayesDM has
+[one that is ready to use](https://search.r-project.org/CRAN/refmans/hBayesDM/html/dd_hyperbolic.html).
+
+**It helps most when time is short.** In the [simulation on the first page](/#precision), the estimates were as precise
+after 14 adaptive questions as after 40 random ones. To see how many you need,
+[let simulated participants take part](/guides/recipes#try-the-study-before-anybody-takes-part). If you can ask each
+participant hundreds of questions, a good fixed list may be precise enough, too.
+
+**Say in your paper how the questions were chosen.** With the default settings, you can write:
+
+> After every response, the model was fitted to all of the participant's responses so far (jspsych-ado %VERSION%, Stan's
+> NUTS sampler, 2 chains with 500 warmup and 500 sampling iterations each). Each possible question was then rated by the
+> mutual information of the response and the parameters, calculated from these 1,000 draws. The next question was drawn
+> at random from those with at least 90% of the highest rating or, if there were fewer than three, from the best three,
+> as long as they had at least half of it. The question just asked was left out if two others qualified. The first
+> question was chosen in the same way, from the prior alone.
+
+Put in the version that you used, and add your model with its priors, the list of questions, and the stopping rule. If
+there are rows with `ado_error`, say how many: those responses were left out of the later fits. Cite Myung et al. (2013)
+for the method, Carpenter et al. (2017) for Stan, and
+[jspsych-ado](https://github.com/jspsych/jspsych-ado/blob/main/CITATION.cff) itself.
+
+## Read more
+
+- Myung, J. I., Cavagnaro, D. R., & Pitt, M. A. (2013). A tutorial on adaptive design optimization. _Journal of
+  Mathematical Psychology_, 57(3–4), 53–67. [doi:10.1016/j.jmp.2013.05.005](https://doi.org/10.1016/j.jmp.2013.05.005)
+- Cavagnaro, D. R., Myung, J. I., Pitt, M. A., & Kujala, J. V. (2010). Adaptive design optimization: A mutual
+  information-based approach to model discrimination in cognitive science. _Neural Computation_, 22(4), 887–905.
+  [doi:10.1162/neco.2009.02-09-959](https://doi.org/10.1162/neco.2009.02-09-959) (ADO for choosing between models.
+  jspsych-ado estimates the parameters of one model.)
+- Lindley, D. V. (1956). On a measure of the information provided by an experiment. _The Annals of Mathematical
+  Statistics_, 27(4), 986–1005. [doi:10.1214/aoms/1177728069](https://doi.org/10.1214/aoms/1177728069)
+- Yang, J., Pitt, M. A., Ahn, W.-Y., & Myung, J. I. (2021). ADOpy: A Python package for adaptive design optimization.
+  _Behavior Research Methods_, 53(2), 874–897.
+  [doi:10.3758/s13428-020-01386-4](https://doi.org/10.3758/s13428-020-01386-4)
+- Ahn, W.-Y., Gu, H., Shen, Y., Haines, N., Hahn, H. A., Teater, J. E., Myung, J. I., & Pitt, M. A. (2020). Rapid,
+  precise, and reliable measurement of delay discounting using a Bayesian learning algorithm. _Scientific Reports_, 10,
+  12091\. [doi:10.1038/s41598-020-68587-x](https://doi.org/10.1038/s41598-020-68587-x) (With ADO, the discounting rate
+  had a retest reliability of .95 or higher within 10 to 20 trials.)
+- Carpenter, B., et al. (2017). Stan: A probabilistic programming language. _Journal of Statistical Software_, 76(1).
+  [doi:10.18637/jss.v076.i01](https://doi.org/10.18637/jss.v076.i01)

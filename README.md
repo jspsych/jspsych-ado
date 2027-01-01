@@ -20,7 +20,7 @@
 
 In a [jsPsych](https://www.jspsych.org) experiment with ADO, each trial shows one of the designs that are expected to teach you the most about this participant. A design is what you vary from trial to trial, such as two amounts and a delay.
 
-You write the model in [Stan](https://mc-stan.org). The participant's browser compiles it, fits it after every response, and picks the next design. There is no server and nothing to build. Try [a demo](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/), or read more on [the website](https://jspsych.github.io/jspsych-ado/).
+You write the model in [Stan](https://mc-stan.org). The participant's browser compiles it, fits it after every response, and picks the next design. There is no server and nothing to build. Try [a demo](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/). [The website](https://jspsych.github.io/jspsych-ado/) has guides, the math behind the method, and an example that runs in the page.
 
 ## Quick start
 
@@ -153,6 +153,7 @@ After each response the program is fitted to the trials so far. Then it gives th
 - Every parameter needs a prior: the first design is chosen from the priors alone. The number of parameters must not change during a session: if there is one for each trial, pass the number of trials as `data`.
 - `log_lik[n]` depends on trial `n` and the parameters only, so no `mean(delay)`. If your model learns from earlier trials, declare `int<lower=0> answered` in `data`: rows 1 to `answered` are the answered trials, in order, and every other row is one possible next trial. So row `n` may use rows 1 to `min(n - 1, answered)`. What is learned from, such as a reward, must be a design variable: trials without a response are left out, so row `n` need not be trial `n`. For hidden states, write the recursion by hand: `hmm_marginal()` is very slow here.
 - Give every response some probability, for example with a lapse rate. After a response that the model calls impossible (`negative_infinity()`), the fit fails. `ado.preload()` also tries impossible responses, so set no limits in the data blocks that they would break, such as `int<lower=0> left`.
+- A rating with a lapse rate needs braces and brackets, with 5 options: `log_mix(lapse, -log(5), ordered_logistic_lpmf({y[n] + 1} | [eta]', cut))`. Without them, the Stan engine calculates something else (with `ordered_probit_lpmf` too), and `ado.preload()` says that the model block and `log_lik` disagree.
 - Avoid `log(0)`, even where the result is right, as in `inv_logit(slope * log(x[n]))` for a blank trial with `x = 0`, or for a lapse rate of 0 in `log_sum_exp()`: Stan cannot calculate the gradient, so the fit after every such trial fails. Write `x[n] > 0 ? ... : 0`, or use `log_mix()`.
 - A program with the likelihood in `model` (`y ~ ...`) and `log_lik` in `generated quantities` works too. `ado.preload()` checks that the two agree.
 - Read the browser's console while you try the study. The Stan compiler's warnings are there, for example that `1 / 3` is 0.
@@ -165,7 +166,7 @@ After each response the program is fitted to the trials so far. Then it gives th
 | A count                           | `[0, 1, 2, 3, 4, 5]`    | `array[N] int<lower=0, upper=5> y`                                                                  | the count                                                          |
 | A number, such as a reaction time | `{ min: 0, max: 5000 }` | `vector[N] y`                                                                                       | `data.rt`                                                          |
 
-With Caps Lock on, jsPsych records `"F"` instead of `"f"`.
+With Caps Lock on, jsPsych records `"F"` instead of `"f"`. A response is always one number: for the position of a click, that is its distance from a target, or the number of a cell in a grid ([recipe](https://jspsych.github.io/jspsych-ado/guides/recipes#use-the-position-of-a-click)).
 
 If nobody responds in time, jsPsych records `null`, and the expressions in the last column pass that on. Never calculate with a missing response: `null + 1` is 1, an answer. The exception is a go/no-go task, where not responding is an answer: `ado.update(data.response !== null)`. The console then warns in each trial without a response; ignore it.
 

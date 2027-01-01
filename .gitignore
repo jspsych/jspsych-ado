@@ -8,3 +8,11 @@ npm-debug.log*
 
 # A maintainer's private notes
 CLAUDE.md
+
+# The website: what it builds, and the copies that it serves
+docs/.docusaurus/
+docs/build/
+docs/static/core/
+docs/static/demos/
+docs/static/katex/
+docs/static/src/

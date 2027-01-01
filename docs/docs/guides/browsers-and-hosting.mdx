@@ -1,0 +1,95 @@
+---
+title: Browsers and hosting
+description: What participants need, how long it takes, and how to load the package from a CDN, with a bundler, or in JATOS.
+---
+
+# Browsers and hosting
+
+The package consists of ordinary files that any web server can deliver, so you can host your experiment where you host
+your others.
+
+## What participants need
+
+| Browser         | From version |
+| --------------- | ------------ |
+| Chrome and Edge | 103          |
+| Firefox         | 100          |
+| Safari          | 16.4         |
+
+Your experiment needs jsPsych 8.4 or newer.
+
+## How long it takes
+
+**The first visit** loads 3 MB, mostly Stan itself, or 5.5 MB in a private window of Safari. The browser does this
+while the participant reads your instructions.
+
+| Connection   | Model is ready after |
+| ------------ | -------------------- |
+| 25 Mbit/s    | 3 seconds            |
+| 9 Mbit/s     | 5 seconds            |
+| 1.6 Mbit/s   | 18 seconds           |
+| Later visits | less than 1 second   |
+
+These numbers are for servers that compress files and let the browser keep them, as unpkg and other public servers
+(CDNs) do. Without compression, the first visit loads 9.6 MB.
+
+**The gap between two trials** grows by the time that the browser needs to choose the next question. On a laptop, that
+is:
+
+| Designs | Responses                   | Time                 |
+| ------- | --------------------------- | -------------------- |
+| 500     | 2                           | 0.02 to 0.1 seconds  |
+| 100     | a range, such as a duration | 0.15 to 0.35 seconds |
+| 500     | a range, such as a duration | 0.6 seconds          |
+
+Time and memory grow with the number of designs times the number of responses, and a range counts as 100 responses. The
+last row needs 1.6 GB of memory, so keep the list short if the response is a number.
+
+## Load the package from a CDN
+
+```js
+import { createADO, models } from "https://unpkg.com/jspsych-ado@%VERSION%/src/index.js";
+```
+
+Keep the full address, with the version and `src/index.js`. The package finds its other files from there.
+
+An ordinary `<script>` without `type="module"` cannot contain `import` lines. If you cannot change that, wrap your
+experiment like this:
+
+```js
+import("https://unpkg.com/jspsych-ado@%VERSION%/src/index.js").then(({ createADO, models }) => {
+  // your experiment
+});
+```
+
+## Install it with npm
+
+```bash
+npm install jspsych-ado
+```
+
+```js
+import { createADO, models } from "jspsych-ado";
+```
+
+| Bundler                          | What to do                                                                                                                                                            |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vite                             | Nothing. Before version 8, its development server needs `optimizeDeps: { exclude: ["jspsych-ado"] }`.                                                                 |
+| webpack, jspsych-builder         | Nothing.                                                                                                                                                              |
+| esbuild (`--format=esm`), Rollup | Copy `worker.js`, `stanli.js`, `stanli-compiler.js`, and `stanli.wasm` from `node_modules/jspsych-ado/core/stanli`, and the folder `src/models`, next to your bundle. |
+| Parcel                           | It does not work with Parcel.                                                                                                                                         |
+
+The package comes with types for TypeScript.
+
+## JATOS
+
+JATOS works, but it sends 14 to 16 MB on every visit if the package is among the files of your study. Load the package
+from a CDN instead.
+
+## Sites with a Content-Security-Policy
+
+If your server sends such a policy, it must allow `'wasm-unsafe-eval'` in `script-src`.
+
+- If the package comes from another origin, such as a CDN, also allow that origin in `script-src` and `connect-src`, and
+  `blob:` in `worker-src`.
+- With Vite, also allow `data:` in `connect-src`.

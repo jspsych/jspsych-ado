@@ -1,0 +1,107 @@
+---
+title: Models
+description: The three Stan programs that come with jspsych-ado, with their design variables, parameters, and priors.
+---
+
+# Models
+
+Three models come with the package. Each is a single Stan file that you can copy as a start for
+[a model of your own](/guides/writing-a-model).
+
+**Check the priors before you use one.** They are part of the model, and the first question depends on them alone. If
+they do not suit your units or participants, copy the program and change them.
+
+## hyperbolic
+
+Money now or more money later. The value of a reward falls with its delay, as amount / (1 + k × delay), and the
+participant prefers the one with the higher value, more or less consistently.
+
+| Design variable | Meaning                               |
+| --------------- | ------------------------------------- |
+| `t_ss`, `r_ss`  | Delay and amount of the sooner reward |
+| `t_ll`, `r_ll`  | Delay and amount of the later reward  |
+
+The response is 1 if the participant chose the later reward, and 0 otherwise.
+
+| Parameter | Meaning                                       | Prior                                          |
+| --------- | --------------------------------------------- | ---------------------------------------------- |
+| `k`       | Discount rate, per unit of time               | `lognormal(-4, 2)`: 95% between 0.0004 and 0.9 |
+| `tau`     | Consistency of the choices, per unit of money | `lognormal(-1, 1.5)`: 95% between 0.02 and 7   |
+| `log_k`   | The logarithm of `k`                          |                                                |
+
+The prior of `tau` suits amounts up to about 1,000. With larger ones, divide the amounts by 100 for the model, or lower
+that prior.
+
+<details>
+<summary>The program</summary>
+
+```stan
+%FILE src/models/hyperbolic.stan%
+```
+
+</details>
+
+## weber_dots
+
+Which of two colors has more dots? The further apart the two numbers are, relative to their size, the more often the
+answer is correct.
+
+| Design variable | Meaning                     |
+| --------------- | --------------------------- |
+| `n_blue`        | Number of dots in one color |
+| `n_yellow`      | Number of dots in the other |
+
+The response is 1 if it was correct, and 0 otherwise. See
+[Score answers as correct or incorrect](/guides/recipes#score-answers-as-correct-or-incorrect).
+
+| Parameter | Meaning                                        | Prior                                                  |
+| --------- | ---------------------------------------------- | ------------------------------------------------------ |
+| `w`       | Weber fraction: the lower, the sharper the eye | `lognormal(log(0.25), 0.5)`: 95% between 0.09 and 0.67 |
+
+<details>
+<summary>The program</summary>
+
+```stan
+%FILE src/models/weber_dots.stan%
+```
+
+</details>
+
+## magnitude_estimation
+
+How large, loud, or bright does something seem? The participant answers with a number. According to Stevens's power law,
+that number grows as a power of the physical magnitude.
+
+| Design variable | Meaning                             |
+| --------------- | ----------------------------------- |
+| `s`             | The physical magnitude, more than 0 |
+
+The response is the **logarithm** of the participant's number, which must be above 0. It is not one of a few values, so
+this model needs a range:
+
+```js
+const ado = createADO(jsPsych, {
+  model: models.magnitude_estimation,
+  designs: { s: [10, 20, 40, 80, 160] },
+  responses: { min: -5, max: 14 },
+  stop: { trials: 30 },
+});
+
+// in the trial:
+on_finish: (data) => ado.update(Math.log(data.response)),
+```
+
+| Parameter | Meaning                                          | Prior                     |
+| --------- | ------------------------------------------------ | ------------------------- |
+| `loga`    | The logarithm of the number for a magnitude of 1 | `normal(0, 2)`            |
+| `b`       | The exponent: how fast the number grows          | `normal(0.7, 0.5)`        |
+| `sigma`   | Noise in the numbers                             | `normal(0, 0.5)`, above 0 |
+
+<details>
+<summary>The program</summary>
+
+```stan
+%FILE src/models/magnitude_estimation.stan%
+```
+
+</details>

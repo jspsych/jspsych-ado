@@ -1,0 +1,315 @@
+/* The first page: the type scale, buttons and colors of the jsPsych home page. */
+.hero {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(2.5rem, 1.5rem + 4vw, 4.5rem) 0 clamp(3rem, 2rem + 4vw, 5rem);
+}
+
+.column,
+.heroColumns,
+.sideBySide,
+.facts {
+  position: relative;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+.heroColumns,
+.sideBySide,
+.facts {
+  display: grid;
+  gap: clamp(2rem, 1rem + 4vw, 3.5rem);
+  align-items: center;
+}
+
+@media (min-width: 997px) {
+  .heroColumns {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  }
+
+  .sideBySide {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  }
+
+  .facts {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+
+.copy h1 {
+  margin: 0;
+  max-width: 13ch;
+  font-size: clamp(2.3rem, 1.4rem + 3.4vw, 3.75rem);
+  letter-spacing: -0.026em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+.copy p {
+  margin: 1.35rem 0 0;
+  max-width: 50ch;
+  color: var(--ifm-color-content-secondary);
+  font-size: clamp(1.05rem, 1rem + 0.4vw, 1.2rem);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+/* The panel is below the text here, and the field of dots ends above it. */
+@media (max-width: 996px) {
+  .hero canvas {
+    height: 42rem;
+  }
+
+  .copy h1 {
+    max-width: 20ch;
+  }
+}
+
+/* The dots are fainter behind small text. */
+.copy p {
+  --veil: color-mix(in srgb, var(--ifm-background-color) 65%, transparent);
+  background-color: var(--veil);
+  box-shadow: 0 0 0.9rem 0.6rem var(--veil);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  margin-top: 1.85rem;
+}
+
+.copy .key {
+  max-width: 46ch;
+  font-size: 0.88rem;
+}
+
+.key span {
+  color: var(--jspsych-orange-ink);
+  font-weight: 600;
+}
+
+.key button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ifm-link-color);
+  font: inherit;
+  text-decoration: underline 1px color-mix(in srgb, currentcolor 40%, transparent);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+/* --- Buttons --------------------------------------------------------------- */
+
+.primary,
+.secondary,
+.onBand {
+  display: inline-block;
+  padding: 0.8rem 1.6rem;
+  border: 1px solid var(--ifm-color-primary);
+  border-radius: 9px;
+  font-weight: 600;
+  transition:
+    transform 130ms ease,
+    background-color 130ms ease,
+    border-color 130ms ease;
+}
+
+.primary {
+  color: #fff;
+  background-color: var(--ifm-color-primary);
+  box-shadow: 0 10px 24px -12px var(--ifm-color-primary);
+}
+
+[data-theme="dark"] .primary {
+  color: #0c120f;
+}
+
+.primary:hover,
+.onBand:hover {
+  color: #fff;
+  background-color: var(--ifm-color-primary-dark);
+  text-decoration: none;
+  transform: translateY(-2px);
+}
+
+.secondary {
+  background-color: var(--ifm-background-color);
+  border-color: var(--ifm-color-emphasis-300);
+}
+
+.secondary:hover {
+  border-color: var(--ifm-color-primary);
+  text-decoration: none;
+}
+
+/* --- Sections -------------------------------------------------------------- */
+
+.section,
+.tinted {
+  padding: clamp(3.25rem, 2rem + 5vw, 5.5rem) 0;
+}
+
+.tinted {
+  --section: var(--ifm-background-surface-color);
+  background-color: var(--section);
+  border-block: 1px solid var(--ifm-color-emphasis-200);
+}
+
+/* Below the text on the border of the loop. */
+.more {
+  margin: 3.25rem 0 0;
+}
+
+.section h2,
+.tinted h2,
+.band h2 {
+  margin: 0;
+  scroll-margin-top: calc(var(--ifm-navbar-height) + 1.5rem);
+  max-width: 28ch;
+  font-size: clamp(1.6rem, 1.2rem + 1.7vw, 2.35rem);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.sideBySide p {
+  margin: 1.1rem 0 0;
+  max-width: 52ch;
+  text-wrap: pretty;
+}
+
+.sideBySide p + .primary {
+  margin-top: 1.75rem;
+}
+
+/* --- The Stan logo, as its owner asks: unchanged, linked, smaller than our own, and with the notice. --- */
+
+.stan {
+  display: flex;
+  gap: 1.25rem;
+  align-items: flex-start;
+  margin-top: 2.25rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--ifm-color-emphasis-300);
+}
+
+.stan img {
+  display: block;
+  max-width: none;
+}
+
+/* The ® is dark. */
+[data-theme="dark"] .stan img {
+  padding: 6px;
+  background-color: #fff;
+  border-radius: 14px;
+}
+
+.stan p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.stan small {
+  display: block;
+  margin-top: 0.6rem;
+  color: var(--ifm-color-content-secondary);
+  font-size: 0.8rem;
+}
+
+.code {
+  min-width: 0;
+}
+
+.code :global(.theme-code-block) {
+  margin-bottom: 0;
+}
+
+.code :global(.tabs__item) {
+  outline-offset: -2px;
+}
+
+.code :global(pre) {
+  font-size: 0.82rem;
+}
+
+.code :global(.margin-top--md) {
+  margin-top: 0.75rem !important;
+}
+
+/* --- What you need, and the models ----------------------------------------- */
+
+.facts dl {
+  margin: 1.5rem 0 0;
+}
+
+.facts dt {
+  margin-top: 1.1rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.facts dd,
+.facts p {
+  margin: 0.25rem 0 0;
+  max-width: 48ch;
+  color: var(--ifm-color-content-secondary);
+}
+
+.facts p {
+  margin-top: 1.35rem;
+}
+
+/* --- The last band --------------------------------------------------------- */
+
+.band {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(4rem, 3rem + 5vw, 7rem) 0;
+  color: #dcefe4;
+  background-color: #00683e;
+  --jspsych-orange-ink: var(--jspsych-orange-bright); /* the color of the focus */
+}
+
+.band h2 {
+  color: #fff;
+}
+
+.band p {
+  margin: 1rem 0 1.75rem;
+  max-width: 44ch;
+  font-size: 1.1rem;
+}
+
+.band .bandField {
+  color: rgb(50 187 100 / 0.45);
+  accent-color: #f18426;
+  mask-image: linear-gradient(100deg, transparent 25%, #000 65%);
+}
+
+.onBand {
+  color: #00683e;
+  background-color: #fff;
+  border-color: #fff;
+}
+
+.onBand:hover {
+  color: #00683e;
+  background-color: #e6f4ec;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .key button {
+    display: none;
+  }
+
+  .primary:hover,
+  .onBand:hover {
+    transform: none;
+  }
+}
