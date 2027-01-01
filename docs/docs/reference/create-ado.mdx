@@ -38,13 +38,19 @@ Required. The possible questions, either as values that are combined or as a lis
 // every combination: 3 × 3 = 9 designs
 designs: { delay: [7, 30, 90], amount: [20, 40, 60], currency: "$" }
 
+// the same
+designs: { delay: [7, 30, 90], amount: { min: 20, max: 60, step: 20 }, currency: "$" }
+
 // exactly these
 designs: [{ size: 20, image: "a.png" }, { size: 35, image: "b.png" }]
 ```
 
 Numbers go to the model under these names, and so do `true` and `false`, and lists of numbers that are equally long.
-Text does not go to the model; it is there for you to use in the trial. With more designs, fewer questions come up
-twice.
+Text does not go to the model; it is there for you to use in the trial.
+
+`{ min: 20, max: 60, step: 20 }` is short for `[20, 40, 60]`. `max` is included if the steps reach it. With a smaller
+`step` there are more designs, so fewer questions come up twice, but
+[each trial takes longer](/guides/browsers-and-hosting#how-long-it-takes).
 
 ### stop
 

@@ -15,11 +15,21 @@ export interface Estimate {
   rhat: number;
 }
 
+/** Numbers in equal steps, for `designs`. */
+export interface Range {
+  min: number;
+  max: number;
+  step: number;
+}
+
 export interface ADOConfig<D extends Design = Design> {
   /** Stan code, or the address of a .stan file. The program reports `log_lik` for `N` trials. */
   model: string;
-  /** Values per design variable (every combination is tried), or a list of designs. */
-  designs: { [K in keyof D]: D[K] | readonly D[K][] } | readonly D[];
+  /**
+   * Values per design variable (every combination is tried), or a list of designs. Instead of 1, 4, 7, 10 you can write
+   * { min: 1, max: 10, step: 3 }.
+   */
+  designs: { [K in keyof D]: D[K] | readonly D[K][] | Range } | readonly D[];
   /**
    * The values that `y` can take; [0, 1] if omitted. A range is divided into `steps` (100) parts; after the first
    * trials, only the part of it where responses are expected, unless the model learns (it declares `answered`).
@@ -97,4 +107,4 @@ export interface ADO<D extends Design = Design> {
 export declare function createADO<D extends Design = Record<string, number>>(
   jsPsych: JsPsych,
   config: ADOConfig<D>,
-): ADO<D>;
+): ADO<{ [K in keyof D & string]: D[K] extends Range ? number : D[K] }>;

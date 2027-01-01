@@ -11,6 +11,7 @@ While the package is pre-1.0, minor versions may include breaking changes.
 - A new demo, [`random_dot_motion`](https://jspsych.github.io/jspsych-ado/demos/random_dot_motion/), learns from the
   choice and from the response time, with the diffusion decision model. The guide
   [Choice and response time](https://jspsych.github.io/jspsych-ado/guides/response-times) explains it.
+- A design variable can have a range of values: `{ min: 5, max: 75, step: 5 }` is short for 5, 10, ..., 75.
 - `ado.draws()` gives the values that Stan drew for `estimate()`, for charts of your own.
 - `demos/posterior_dots.js` shows them below a running experiment, as piles of dots that move with each answer
   ([example](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/?dots=1)). The README says how to turn it on in
@@ -20,8 +21,8 @@ While the package is pre-1.0, minor versions may include breaking changes.
   values up to 100, one parameter was then estimated 19 to 169 times too large, in 15 of 120 simulated sessions. Now all
   chains start at values that the priors allow, and this happened in none of the 120. In data from 0.4, you recognize
   such a session by an `ado_rhat` far above 2 in the last trials.
-- The code of the demos is easier to follow. All demos have the same structure, each trial has a name, lists
-  are written out, and comments say what `ado.design` and `ado.update()` are for.
+- The code of the demos is easier to follow. All demos have the same structure, each trial has a name, and
+  comments say what `ado.design` and `ado.update()` are for.
 - The demo `line_length_discrimination` and its model now count in pixels: `delta` is 1 to 20, for lines of 200.
 - The README is shorter: details about models, recipes and hosting are now only in the guides of the new [website](https://jspsych.github.io/jspsych-ado/).
 
