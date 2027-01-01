@@ -85,6 +85,25 @@ test("which designs are shown", async () => {
   assert.notDeepEqual(await shown([0.1, 0, 4], { strategy: "random", seed: 2 }), random);
 });
 
+test("a range of designs is a list of round numbers", () => {
+  for (const [min, max, step, ...values] of [
+    [1, 10, 3, 1, 4, 7, 10],
+    [1, 12, 3, 1, 4, 7, 10],
+    [0.1, 0.3, 0.2, 0.1, 0.3],
+    [-0.3, 0.3, 0.1, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3],
+    [-5, -4, 0.5, -5, -4.5, -4],
+    [-0.45, 0.45, 0.15, -0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45],
+    [0, 1e13, 5e12, 0, 5e12, 1e13],
+    [1000000.1, 1000000.3, 0.1, 1000000.1, 1000000.2, 1000000.3],
+    [1e-12, 3e-12, 1e-12, 1e-12, 2e-12, 3e-12],
+    [-Math.PI, Math.PI, Math.PI, -Math.PI, 0, Math.PI], // 3.14159265359 is more, and a model may refuse it
+    [1, 11 / 6, 5 / 6, 1, 11 / 6], // 1 + 5 / 6 is more
+  ]) {
+    const config = { model: "", designs: { x: { min, max, step }, z: 1 }, stop: { trials: 1 } };
+    assert.deepEqual(createADO(jsPsych(), config).toJSON().config.designs, { x: values, z: 1 });
+  }
+});
+
 test("the information of a design that was picked at random is its own", async () => {
   const { history } = await finished({ strategy: "random" });
   for (const { design, information } of history)
@@ -783,6 +802,7 @@ refused(
 );
 
 test("refused: mistakes in the options", async () => {
+  const HUGE = { min: 0, max: 5000, step: 1 };
   assert.throws(() => createADO({ model: "" }), /must be what initJsPsych\(\) returned/);
   assert.throws(
     () => createADO({ version: () => "8.3.0" }, {}),
@@ -814,6 +834,15 @@ test("refused: mistakes in the options", async () => {
     [{ designs: [{ x: 5 }, { X: 5 }] }, /no number for x, but undefined, in .* \{"X":5\}/],
     [{ designs: { x: [Math.log(0), 1] } }, /no number for x, but -Infinity/],
     [{ designs: { x: [1, 2], y: [0, 1] } }, /the library sets y; remove yours/],
+    [{ designs: { x: { from: 1, to: 9, by: 2 } } }, /no option designs\.x\.from; use min/],
+    [{ designs: { x: { min: 1, max: 9 } } }, /`designs\.x` needs .* a step that gives 2 to 100000/],
+    [{ designs: { x: { min: 9, max: 1, step: -2 } } }, /a larger max/],
+    [{ designs: { x: { min: 1, max: 9, step: 20 } } }, /a step that gives 2/],
+    [{ designs: { x: { min: 0, max: 1e6, step: 1 } } }, /to 100000 values/],
+    [{ designs: { x: { min: "1", max: "9", step: "2" } } }, /needs finite numbers/],
+    [{ designs: { x: HUGE, z: HUGE } }, /cannot compare 25010001 designs with 2 /],
+    [{ designs: { x: HUGE }, responses: { ...RANGE, steps: 200 } }, /5001 designs with 200 /],
+    [{ designs: [{ x: 1 }, { x: 2 }], sampler: { samples: 1e8 } }, /2 designs with 2 /],
     [{ data: { x: 3 } }, /x is in `data` and in `designs`/],
     [{ data: { y: [0, 1] } }, /the library sets y; remove yours/],
   ])

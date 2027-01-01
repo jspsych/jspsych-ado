@@ -43,7 +43,7 @@
     model: model,
     designs: {
       t_ll: [2, 3, 4, 6, 8, 12, 26, 52, 104, 260], // delay to the later reward, in weeks
-      r_ss: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75], // amount now
+      r_ss: { min: 5, max: 75, step: 5 }, // amount now: 5, 10, ..., 75
       r_ll: 80, // amount later
     },
     stop: { trials: 42 },

@@ -19,7 +19,7 @@
 
   const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
 
-  const counts = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+  const counts = { min: 5, max: 16, step: 1 }; // 5, 6, ..., 16
 
   // For each trial, ADO picks one of the most informative of these designs.
   // Equal numbers teach nothing and never come up.

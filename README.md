@@ -35,7 +35,7 @@ Save this as `experiment.html` and open it in a browser. [Getting started](https
 <link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
 
 <script type="module">
-  import { createADO, models } from "https://unpkg.com/jspsych-ado@0.4.0/src/index.js";
+  import { createADO, models } from "https://unpkg.com/jspsych-ado@0.5.0/src/index.js";
 
   const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData("csv") });
 
@@ -45,7 +45,7 @@ Save this as `experiment.html` and open it in a browser. [Getting started](https
     designs: {
       t_ss: 0, // days until the smaller amount (0 is now)
       t_ll: [2, 7, 14, 30, 90, 180, 365], // days until the larger amount
-      r_ss: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75], // smaller amount
+      r_ss: { min: 5, max: 75, step: 5 }, // smaller amount: 5, 10, ..., 75
       r_ll: 80, // larger amount
     },
     stop: { trials: 40 },
@@ -80,17 +80,17 @@ Save this as `experiment.html` and open it in a browser. [Getting started](https
 
 The [reference](https://jspsych.github.io/jspsych-ado/reference/create-ado) has examples and more details.
 
-| Option      | Default                                    |                                                                                                                                                                                                                                                            |
-| ----------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `model`     | _required_                                 | Stan code, or the address of a `.stan` file: `models` has the built-in ones, and `"my_model.stan"` is a file next to your page (which a page opened by double-clicking cannot read).                                                                       |
-| `designs`   | _required_                                 | `{ name: values, ... }` for every combination or, if values belong together, a list: `[{ size: 20, image: "a.png" }, ...]`. Numbers, and lists of numbers that are equally long, go to the model; text is only carried along. More designs, fewer repeats. |
-| `stop`      | _required_                                 | `{ trials: 40 }`, or `{ trials: 40, sd: { log_k: 0.2, tau: 0.2 }, min_trials: 15 }` to stop earlier, [when the estimates are precise](https://jspsych.github.io/jspsych-ado/guides/recipes#stop-when-the-estimates-are-precise).                           |
-| `responses` | `[0, 1]`                                   | The values that the response, `y` in Stan, can take: a list, or a range `{ min, max, steps: 100 }` for any number.                                                                                                                                         |
-| `data`      |                                            | More data for the Stan program, such as the parameters of its priors.                                                                                                                                                                                      |
-| `strategy`  | `"ado"`                                    | `"random"` picks designs at random, as a comparison condition.                                                                                                                                                                                             |
-| `sampler`   | `{ chains: 2, warmup: 500, samples: 500 }` | How Stan samples. The warmup must be at least 150.                                                                                                                                                                                                         |
-| `seed`      | random                                     | The same seed and responses give the same designs.                                                                                                                                                                                                         |
-| `label`     |                                            | A name for this procedure in the data.                                                                                                                                                                                                                     |
+| Option      | Default                                    |                                                                                                                                                                                                                                                                                                                               |
+| ----------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `model`     | _required_                                 | Stan code, or the address of a `.stan` file: `models` has the built-in ones, and `"my_model.stan"` is a file next to your page (which a page opened by double-clicking cannot read).                                                                                                                                          |
+| `designs`   | _required_                                 | `{ name: values, ... }` for every combination or, if values belong together, a list: `[{ size: 20, image: "a.png" }, ...]`. The values are a list, or a range: `{ min: 5, max: 75, step: 5 }`. Numbers, and lists of numbers that are equally long, go to the model; text is only carried along. More designs, fewer repeats. |
+| `stop`      | _required_                                 | `{ trials: 40 }`, or `{ trials: 40, sd: { log_k: 0.2, tau: 0.2 }, min_trials: 15 }` to stop earlier, [when the estimates are precise](https://jspsych.github.io/jspsych-ado/guides/recipes#stop-when-the-estimates-are-precise).                                                                                              |
+| `responses` | `[0, 1]`                                   | The values that the response, `y` in Stan, can take: a list, or a range `{ min, max, steps: 100 }` for any number.                                                                                                                                                                                                            |
+| `data`      |                                            | More data for the Stan program, such as the parameters of its priors.                                                                                                                                                                                                                                                         |
+| `strategy`  | `"ado"`                                    | `"random"` picks designs at random, as a comparison condition.                                                                                                                                                                                                                                                                |
+| `sampler`   | `{ chains: 2, warmup: 500, samples: 500 }` | How Stan samples. The warmup must be at least 150.                                                                                                                                                                                                                                                                            |
+| `seed`      | random                                     | The same seed and responses give the same designs.                                                                                                                                                                                                                                                                            |
+| `label`     |                                            | A name for this procedure in the data.                                                                                                                                                                                                                                                                                        |
 
 | Member                          |                                                                                                                                                                                                                                                                             |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -170,14 +170,26 @@ After each response the program is fitted to the trials so far. Then it gives th
 
 ## Recipes
 
-**Try the study before anybody takes part.** In jsPsych's [simulation mode](https://www.jspsych.org/latest/overview/simulation/), the computer answers instead of a person. Add `simulation_options: ado.simulate({ k: 0.02, tau: 0.1 })` to the trial that collects the response, and write `jsPsych.simulate` instead of `jsPsych.run`. The simulated participant follows the model with these parameters, so you also see [how many trials you need](https://jspsych.github.io/jspsych-ado/guides/recipes#try-the-study-with-simulated-participants).
+**Try the study before anybody takes part.** In jsPsych's [simulation mode](https://www.jspsych.org/latest/overview/simulation/), the computer answers instead of a person. Add `simulation_options: ado.simulate({ k: 0.02, tau: 0.1 })` to the trial that collects the response, and write `jsPsych.simulate` instead of `jsPsych.run`. The simulated participant follows the model with these parameters, so you also see whether [the estimates come out right](https://jspsych.github.io/jspsych-ado/guides/recipes#try-the-study-with-simulated-participants).
+
+**Find the right designs for your priors.** In `designs`, start with values from surely too low to surely too high, such as delays from 6 hours to 20 years, each about twice the one before. Add this below `createADO()`, and open your page with `?simulate=1` at the end of its address ([example](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/?simulate=1)):
+
+```js
+// For you, not for participants.
+if (jsPsych.data.getURLVariable("simulate")) {
+  const study = await import("https://unpkg.com/jspsych-ado@0.5.0/demos/simulated_study.js");
+  await study.simulatedStudy(jsPsych, ado);
+}
+```
+
+Instead of the experiment, 40 simulated participants take part, with parameters from the whole range of your priors. The page shows which designs are chosen for whom, so you see which values you need. It also shows how far the estimates are off after more and more trials, and whether the sampler works. The guide says [what to do with it](https://jspsych.github.io/jspsych-ado/guides/recipes#find-the-right-designs-for-your-priors).
 
 **See what each answer teaches the model.** Add this below `createADO()`, and open your page with `?dots=1` at the end of its address ([example](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/?dots=1)):
 
 ```js
 // For you, not for participants.
 if (jsPsych.data.getURLVariable("dots")) {
-  const view = await import("https://unpkg.com/jspsych-ado@0.4.0/demos/posterior_dots.js");
+  const view = await import("https://unpkg.com/jspsych-ado@0.5.0/demos/posterior_dots.js");
   view.posteriorDots(ado);
 }
 ```

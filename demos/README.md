@@ -16,6 +16,7 @@ In your own page, import from the address in the [quick start](../README.md#quic
 | [`random_dot_motion`](random_dot_motion/)                   | The response time counts, too: the diffusion decision model, with jsPsych's random dots. Needs a keyboard.         |
 | [`magnitude_estimation`](magnitude_estimation/)             | A number as the response, from a slider.                                                                           |
 
-With `?dots=1` at the end of the address, `delay_discounting` also shows what the model learns from each answer:
-[`posterior_dots.js`](posterior_dots.js) works in any experiment. The charts at the end of `delay_discounting` are
-`delay_discounting/posterior_charts.js`; copy it to end with a summary.
+Two files work in any experiment, and `delay_discounting` shows them: with `?dots=1` at the end of its address,
+[`posterior_dots.js`](posterior_dots.js) shows what the model learns from each answer, and with `?simulate=1`,
+[`simulated_study.js`](simulated_study.js) shows how 40 simulated participants do in the study. The charts at the end of
+`delay_discounting` are `delay_discounting/posterior_charts.js`; copy it to end with a summary.
