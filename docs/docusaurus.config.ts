@@ -98,6 +98,8 @@ const config: Config = defineJspsychConfig({
     },
   ],
   themeConfig: {
+    // The index that the jsPsych sites share does not know this one yet: every result would lead to a missing page.
+    algolia: undefined,
     prism: {
       theme: codeTheme(themes.github),
       darkTheme: codeTheme(themes.dracula),
