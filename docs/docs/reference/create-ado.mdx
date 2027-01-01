@@ -38,13 +38,21 @@ Required. The possible questions, either as values that are combined or as a lis
 // every combination: 3 × 3 = 9 designs
 designs: { delay: [7, 30, 90], amount: [20, 40, 60], currency: "$" }
 
+// the same
+designs: { delay: [7, 30, 90], amount: { min: 20, max: 60, step: 20 }, currency: "$" }
+
 // exactly these
 designs: [{ size: 20, image: "a.png" }, { size: 35, image: "b.png" }]
 ```
 
 Numbers go to the model under these names, and so do `true` and `false`, and lists of numbers that are equally long.
-Text does not go to the model; it is there for you to use in the trial. With more designs, fewer questions come up
-twice.
+Text does not go to the model; it is there for you to use in the trial.
+
+`{ min: 20, max: 60, step: 20 }` is short for `[20, 40, 60]`. `max` is included if the steps reach it. With a smaller
+`step` there are more designs, so fewer questions come up twice, but
+[each trial takes longer](/guides/browsers-and-hosting#how-long-it-takes).
+[Find the right designs for your priors](/guides/recipes#find-the-right-designs-for-your-priors) shows how to choose the
+values.
 
 ### stop
 
@@ -69,7 +77,7 @@ The values that the response, `y` in Stan, can take. Default: `[0, 1]`.
 ```js
 responses: [0, 1, 2]                      // a list
 responses: { min: 0, max: 5000 }          // any number
-responses: { min: 0, max: 5000, steps: 50 }
+responses: { min: 0, max: 5000, steps: 250 }
 ```
 
 A range is divided into 100 `steps` to compare the designs. The response itself is not rounded.
@@ -149,8 +157,9 @@ The values that Stan drew for `estimate()`, for charts and calculations of your 
 
 ```js
 // The probability that k is above 0.01
-const { k } = ado.draws();
-const probability = k.filter((value) => value > 0.01).length / k.length;
+const k = ado.draws().k;
+const above = k.filter((value) => value > 0.01);
+const probability = above.length / k.length;
 ```
 
 Numbers at the same position belong together. Before the first trial, they are from the priors, and until the model is
@@ -170,7 +179,9 @@ If the fit failed, there is also an `error`. `trial_count` is the number of tria
 ### preload()
 
 ```js
-jsPsych.run([instructions, ado.preload({ message: "One moment, please." }), choice]);
+const preload = ado.preload({ message: "One moment, please." });
+
+jsPsych.run([instructions, preload, adaptive_trials]);
 ```
 
 A trial that waits for the model and shows `message` meanwhile. It also checks the model: if the program does not
@@ -189,8 +200,8 @@ simulation_options: ado.simulate({ k: 0.02, tau: 0.1 }),
 
 For jsPsych's [simulation mode](https://www.jspsych.org/latest/overview/simulation/): a participant who follows the model
 with these parameters. If the trial records something other than `y`, add a function that turns `y` into it, such as
-`(y) => ({ response: y ? "j" : "f" })`. It works together with [`preload()`](#preload) and `jsPsych.simulate()`. See
-[Try the study before anybody takes part](/guides/recipes#try-the-study-before-anybody-takes-part).
+`(y) => ({ rt: y })`. It works together with [`preload()`](#preload) and `jsPsych.simulate()`. See
+[Try the study with simulated participants](/guides/recipes#try-the-study-with-simulated-participants).
 
 ### toJSON()
 

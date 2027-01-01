@@ -637,9 +637,10 @@ export function createRuntime(opts) {
       pathfinderInit,
       // jspsych-ado: { data: [...], output, density }, see predict() in worker.js
       ...(runOpts.predict && { mir, predict: { ...runOpts.predict, data: runOpts.predict.data.map(serializeData) } }),
+      starts: runOpts.starts,
     }, { ...runOpts, key: modelKey }).then((done) => {
       const { names, samples: nSamples, generatedStart, pathfinder,
-              sampler: usedSampler, maxDepth, predicted, nParameters } = done;
+              sampler: usedSampler, maxDepth, predicted, unconstrained, nParameters } = done;
       const ms = stancMs > 0
           ? { ...done.ms, stanc: stancMs,
               total: done.ms.total + stancMs }
@@ -651,7 +652,7 @@ export function createRuntime(opts) {
       });
       const samplerStats = done.samplerStats
           ? new Float64Array(done.samplerStats) : null;
-      return { names, samples: nSamples, generatedStart, columns, ms, predicted, nParameters,
+      return { names, samples: nSamples, generatedStart, columns, ms, predicted, unconstrained, nParameters,
                pathfinder, sampler: usedSampler, maxDepth, samplerStats };
     });
   }

@@ -8,15 +8,15 @@
 <link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
 
 <script type="module">
-  import { createADO, models } from "../../src/index.js";
+  import { createADO, models } from "../../src/index.js"; // for your own page, see README.md
 
   const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
 
-  // A number as the response: the model says that log(estimate) is normal around loga + b * log(s).
+  // For each trial, ADO picks one of the most informative of these designs.
   const ado = createADO(jsPsych, {
     model: models.magnitude_estimation,
-    designs: { s: Array.from({ length: 21 }, (_, i) => Math.round(10 ** (1 + i / 10))) }, // areas from 10 to 1000
-    responses: { min: -5, max: 14 }, // of log(estimate): wide enough for everything the priors expect
+    designs: { s: [10, 15, 20, 30, 40, 60, 80, 120, 160, 240, 320, 480, 640, 1000] }, // area
+    responses: { min: -5, max: 14 }, // y = log(estimate), as wide as the priors expect
     stop: { trials: 20 },
   });
 
@@ -28,34 +28,31 @@
     choices: ["Start"],
   };
 
+  // ado.design is what to show now.
+  // ado.update() learns from the response and picks the next design.
   const estimation = {
-    timeline: [
-      {
-        type: jsPsychHtmlSliderResponse,
-        stimulus: () => {
-          const radius = 2.5 * Math.sqrt(ado.design.s); // 8 to 79 px
-          return `<svg width="160" viewBox="-80 -80 160 160"><circle r="${radius}" fill="#3b6ea5" /></svg>`;
-        },
-        min: 1,
-        max: 200,
-        slider_start: 100,
-        slider_width: 300,
-        prompt:
-          "<p>How large is this disk? Set the slider between smallest (left) and largest (right).</p>",
-        require_movement: true,
-        simulation_options: ado.simulate({ loga: 0, b: 0.7, sigma: 0.2 }, (y) => ({
-          response: Math.round(Math.exp(y)),
-        })),
-        on_finish: (data) => ado.update(Math.log(data.response)),
-      },
-    ],
+    type: jsPsychHtmlSliderResponse,
+    stimulus: () => {
+      const radius = 2.5 * Math.sqrt(ado.design.s); // 8 to 79 pixels
+      return `<svg width="160" height="160">
+          <circle cx="80" cy="80" r="${radius}" fill="#3b6ea5" />
+        </svg>`;
+    },
+    min: 1, // not 0, which has no logarithm
+    max: 200,
+    slider_start: 100,
+    slider_width: 300,
+    prompt:
+      "<p>How large is this disk? Set the slider between smallest (left) and largest (right).</p>",
+    require_movement: true,
+    on_finish: (data) => ado.update(Math.log(data.response)),
+  };
+
+  const adaptive_trials = {
+    timeline: [estimation],
     loop_function: () => !ado.done,
   };
 
-  const experiment = [instructions, ado.preload(), estimation];
-
-  // ?simulate=data-only or ?simulate=visual runs a simulated participant.
-  const mode = jsPsych.data.getURLVariable("simulate");
-  if (mode) jsPsych.simulate(experiment, mode);
-  else jsPsych.run(experiment);
+  // ado.preload() waits until the model is ready.
+  jsPsych.run([instructions, ado.preload(), adaptive_trials]);
 </script>

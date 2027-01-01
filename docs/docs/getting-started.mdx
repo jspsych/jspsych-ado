@@ -73,20 +73,20 @@ those who came before, and your dataset would mix the two.
 const ado = createADO(jsPsych, {
   model: models.hyperbolic,
   designs: {
-    t_ss: 0,
-    t_ll: [2, 7, 14, 30, 90, 180, 365],
-    r_ss: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75],
-    r_ll: 80,
+    t_ss: 0, // days until the smaller amount (0 is now)
+    t_ll: [2, 7, 14, 30, 90, 180, 365], // days until the larger amount
+    r_ss: { min: 5, max: 75, step: 5 }, // smaller amount: 5, 10, ..., 75
+    r_ll: 80, // larger amount
   },
   stop: { trials: 40 },
 });
 ```
 
-- **`model`** is the built-in model for choices like these, known as delay discounting. It has four design variables:
-  the delay and the amount of the smaller, sooner reward (`t_ss`, `r_ss`), and those of the larger, later one (`t_ll`,
-  `r_ll`).
-- **`designs`** gives the possible values of each. Every combination is a possible question, so there are 7 × 15 = 105
-  of them here. jspsych-ado never asks anything that is not on your list.
+- **`model`** is the built-in model for choices like these, known as delay discounting.
+- **`designs`** gives the possible values of each design variable, as a list or as a range with equal steps. Keep their
+  names, because the model uses them: `t` is a time and `r` a reward, `ss` the smaller, sooner one and `ll` the larger,
+  later one. Every combination is a possible question, so there are 7 × 15 = 105 of them here. jspsych-ado never asks
+  anything else.
 - **`stop`** ends the adaptive part after 40 trials.
 
 As soon as the browser reaches this line, it starts to load and compile the model in the background.
@@ -99,30 +99,43 @@ As soon as the browser reaches this line, it starts to load and compile the mode
 {/* prettier-ignore */}
 ```js
 const choice = {
-  timeline: [
-    {
-      type: jsPsychHtmlButtonResponse,
-      // highlight-start
-      stimulus: () =>
-        `$${ado.design.r_ss} now, or $${ado.design.r_ll} in ${ado.design.t_ll} days?`,
-      // highlight-end
-      choices: ["Now", "Later"],
-      // highlight-next-line
-      on_finish: (data) => ado.update(data.response),
-    },
-  ],
+  type: jsPsychHtmlButtonResponse,
+  // highlight-start
+  stimulus: () =>
+    `$${ado.design.r_ss} now, or $${ado.design.r_ll} in ${ado.design.t_ll} days?`,
+  // highlight-end
+  choices: ["Now", "Later"],
   // highlight-next-line
-  loop_function: () => !ado.done,
+  on_finish: (data) => ado.update(data.response),
 };
 ```
 
-This is an ordinary jsPsych trial in an ordinary loop. The highlighted lines make it adaptive:
+This is an ordinary jsPsych trial. The highlighted lines make it adaptive:
 
 - **`ado.design`** is the question to ask now. Read it inside a function, as here, so that jsPsych looks it up when the
   trial starts.
 - **`ado.update()`** takes the response, fits the model again, and chooses the next question. The response of this
   plugin is the number of the button, 0 or 1, and the model reads 1 as "later".
-- **`ado.done`** becomes `true` after the last trial and ends the loop.
+
+`=>` is a short way to write a function. The long form of the last line is
+`on_finish: function (data) { return ado.update(data.response); }`. It needs the `return`, because jsPsych waits for what
+`on_finish` returns. In the text between the backticks, `${...}` puts in a value, and the `$` before it is the dollar sign.
+
+</li>
+<li>
+
+### Repeat it
+
+```js
+const adaptive_trials = {
+  timeline: [choice],
+  // highlight-next-line
+  loop_function: () => !ado.done,
+};
+```
+
+jsPsych repeats this timeline as long as `loop_function` returns `true`. **`ado.done`** is `false` until the last trial is
+over, and the `!` turns that around.
 
 </li>
 <li>
@@ -130,7 +143,7 @@ This is an ordinary jsPsych trial in an ordinary loop. The highlighted lines mak
 ### Run it
 
 ```js
-jsPsych.run([ado.preload(), choice]);
+jsPsych.run([ado.preload(), adaptive_trials]);
 ```
 
 `ado.preload()` is a trial that waits until the model is ready. On the first visit, that takes a few seconds, depending
@@ -174,18 +187,23 @@ column.
 | The experiment ends at the first question with a message about `ado.update()` | `on_finish` has to return the promise of `ado.update()`. If you use curly braces, write `return`: `(data) => { return ado.update(...); }`.                                                                                                                  |
 | The same question comes again and again                                       | Call `ado.update()` in `on_finish`.                                                                                                                                                                                                                         |
 | A blank page                                                                  | The reason is in the browser's console. In Chrome, open it with Ctrl + Shift + J, or Cmd + Option + J on a Mac. "The model has not been prepared" means that `ado.preload()` is missing from the timeline, or that `ado.design` is read outside a function. |
-| The feedback shows the wrong question                                         | After `ado.update()`, `ado.design` is already the next one. For the one just answered, use `ado.history.at(-1)`.                                                                                                                                            |
+| The feedback shows the wrong question                                         | After `ado.update()`, `ado.design` is already the next one. The one just answered is in the last entry of the history: `ado.history.at(-1).design`.                                                                                                         |
 
 ## Before you collect data
 
-1. **Let simulated participants take part.** They follow the model with parameters that you choose, so you see whether
-   the estimates come out right and how many trials you need. The
-   [first recipe](/guides/recipes#try-the-study-before-anybody-takes-part) shows how.
-2. **Check that the priors suit your study.** A prior is what the model believes before the first answer. The built-in
-   ones are listed [with each model](/reference/models). `hyperbolic`, for example, suits amounts up to about 1,000.
+1. **Let a simulated participant take part.** It follows the model with parameters that you choose, so you see whether the
+   whole experiment works and the estimates come out right. The
+   [first recipe](/guides/recipes#try-the-study-with-simulated-participants) shows how.
+2. **Check that the priors and the questions suit your study.** A prior is what the model believes before the first
+   answer, so it says which participants you expect. The built-in ones are listed [with each model](/reference/models).
+   `hyperbolic`, for example, suits amounts up to about 1,000. With your priors,
+   [40 simulated participants](/guides/recipes#find-the-right-designs-for-your-priors) show which questions people need,
+   and how many.
 3. **Keep the browser's console open** while you try it. Warnings from the Stan compiler and from the package appear
    there.
-4. **Save the data.** The file above only shows them at the end. Save them as in any jsPsych experiment, for example
+4. **Think of double clicks.** The second click would answer the next question, unread. With `enable_button_after: 300` in
+   the trial, the buttons wait for 0.3 seconds.
+5. **Save the data.** The file above only shows them at the end. Save them as in any jsPsych experiment, for example
    with [DataPipe](https://pipe.jspsych.org).
 
 ## Where to go next

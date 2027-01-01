@@ -393,13 +393,27 @@ function sampleNuts(M, model, req, warmup, samples, initPtr, width, live,
     new Float64Array(M.HEAPF64.buffer, optsPtr + so.fields.delta, 1)[0] =
         +req.delta;
     if (initPtr) u32("inits", initPtr);
+    // jspsych-ado: the chain begins at the most probable of req.starts (on the unconstrained scale), because a posterior
+    // can have several peaks. If none is possible, or the number of parameters has changed, Stan looks for one itself.
+    const n = Number(M._stanli_n_unconstrained(model));
+    const lpPtr = scope.alloc(8 * (1 + n));  // the log density, and then its gradient
+    let best = -Infinity;
+    for (const start of req.starts?.filter((x) => x.length === n) ?? []) {
+      const startPtr = scope.alloc(8 * n);
+      M.HEAPF64.set(start, startPtr / 8);
+      if (M._stanli_grad(model, startPtr, 1, lpPtr, lpPtr + 8, 0, 0) !== 0) continue;
+      const found = M.HEAPF64.slice(lpPtr / 8, lpPtr / 8 + 1 + n);
+      if (found[0] > best && found.every(Number.isFinite)) {
+        best = found[0];
+        u32("inits", startPtr);
+      }
+    }
     if (warmup === 0)
       new Int32Array(M.HEAPF64.buffer,
                      metricPtr + mo.fields.adapt_engaged, 1)[0] = 0;
 
     const valuesPtr = scope.alloc(8 * samples * width);
     const statsPtr = scope.alloc(8 * samples * 7);
-    const n = Number(M._stanli_n_unconstrained(model));
     const drawsPtr = req.predict ? scope.alloc(8 * samples * n) : 0;
     // refresh 1 calls back after every transition; the row of a sampling
     // transition is already in `values` then.
@@ -417,6 +431,7 @@ function sampleNuts(M, model, req, warmup, samples, initPtr, width, live,
     if (rc !== 0) throw new Error(M.UTF8ToString(errPtr));
     return {
       cols: transposeCols(M, valuesPtr, samples, width),
+      unconstrained: req.predict && M.HEAPF64.slice(drawsPtr / 8, drawsPtr / 8 + samples * n),
       predicted: req.predict?.data.map((json) => predict(M, req, json, drawsPtr, n, samples, errPtr, errLen)),
       stats: M.HEAPF64.slice(statsPtr / 8, statsPtr / 8 + samples * 7),
       maxDepth: new Int32Array(M.HEAPF64.buffer,
@@ -654,6 +669,7 @@ function runModel(M, req, t0, say) {
       let maxDepth = null;  // NUTS only
       let cols = null;  // output columns, column-major
       let predicted;
+      let unconstrained;
       if (sampler === "pathfinder") {
         const run = samplePathfinder(M, model, req, samples, nCon, errPtr,
                                      errLen);
@@ -674,6 +690,7 @@ function runModel(M, req, t0, say) {
                                live, errPtr, errLen);
         cols = run.cols;
         predicted = run.predicted;
+        unconstrained = run.unconstrained;
         samplerStats = run.stats;
         maxDepth = run.maxDepth;
       }
@@ -686,6 +703,7 @@ function runModel(M, req, t0, say) {
           samplerStats: samplerStats ? samplerStats.buffer : null,
           columns: cols.buffer,
           predicted,
+          unconstrained,
           nParameters: Number(M._stanli_n_constrained(model)),
           // Tells the page whether this model depends on its build seed.
           tdRng,

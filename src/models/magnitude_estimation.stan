@@ -5,9 +5,9 @@ data {
   vector[N] y;                         // logarithm of the participant's estimate
 }
 parameters {
-  real loga;
+  real loga;                           // logarithm of the estimate for a magnitude of 1
   real b;                              // Stevens exponent
-  real<lower=0> sigma;
+  real<lower=0> sigma;                 // noise of the estimates, on the logarithmic scale
 }
 transformed parameters {
   vector[N] log_lik;                   // log probability density of each response

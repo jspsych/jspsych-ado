@@ -7,19 +7,24 @@
 <link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
 
 <script type="module">
-  import { createADO } from "../../src/index.js";
+  import { createADO } from "../../src/index.js"; // for your own page, see README.md
 
   const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
 
-  const diameters = Array.from({ length: 21 }, (_, i) => 80 + 2 * i); // 80 to 120 px
+  const diameters = { min: 80, max: 120, step: 2 }; // 80, 82, ..., 120
+
+  // For each trial, ADO picks one of the most informative of these designs.
+  // Equal sizes teach nothing and never come up.
   const ado = createADO(jsPsych, {
-    model: "model.stan",
-    designs: { blue: diameters, orange: diameters }, // equal sizes teach nothing and never come up
+    model: "model.stan", // a file next to this one, so the page needs a web server
+    designs: { blue: diameters, orange: diameters },
     stop: { trials: 24 },
   });
 
   const circle = (diameter, color) =>
-    `<svg width="${diameter}" viewBox="-1 -1 2 2" style="margin: 0 5vw; vertical-align: middle"><circle r="1" fill="${color}" /></svg>`;
+    `<svg width="${diameter}" height="${diameter}" style="margin: 0 5vw; vertical-align: middle">
+      <circle cx="50%" cy="50%" r="50%" fill="${color}" />
+    </svg>`;
 
   const instructions = {
     type: jsPsychHtmlKeyboardResponse,
@@ -30,39 +35,46 @@
       <p>The difficulty adapts to you. Press any key to start.</p>`,
   };
 
-  const comparison = {
-    timeline: [
-      {
-        type: jsPsychHtmlKeyboardResponse,
-        stimulus: '<div style="font-size: 60px">+</div>',
-        choices: "NO_KEYS",
-        trial_duration: 400,
-      },
-      {
-        type: jsPsychHtmlKeyboardResponse,
-        stimulus: () => circle(ado.design.blue, "#1d6fd4") + circle(ado.design.orange, "#e08b00"),
-        choices: ["f", "j"],
-        on_finish: (data) => {
-          // The model takes correct or incorrect, not the key. compareKeys() also accepts capital letters.
-          const right_key = ado.design.blue > ado.design.orange ? "f" : "j";
-          data.correct = jsPsych.pluginAPI.compareKeys(data.response, right_key);
-          return ado.update(data.correct);
-        },
-      },
-    ],
+  const fixation = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: '<div style="font-size: 60px">+</div>',
+    choices: "NO_KEYS",
+    trial_duration: 400,
+  };
+
+  // ado.design is what to show now.
+  // ado.update() learns from the response and picks the next design.
+  const circles = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: () => circle(ado.design.blue, "#1d6fd4") + circle(ado.design.orange, "#e08b00"),
+    choices: ["f", "j"],
+    on_finish: (data) => {
+      let correct_key = "j";
+      if (ado.design.blue > ado.design.orange) {
+        correct_key = "f";
+      }
+      // compareKeys() also accepts capital letters.
+      data.correct = jsPsych.pluginAPI.compareKeys(data.response, correct_key);
+      return ado.update(data.correct); // the model takes correct or incorrect, not the key
+    },
+  };
+
+  const adaptive_trials = {
+    timeline: [fixation, circles],
     loop_function: () => !ado.done,
   };
 
   const results = {
     type: jsPsychHtmlKeyboardResponse,
     stimulus: () => {
-      const { w } = ado.estimate();
+      const w = ado.estimate().w;
       return `<h2>Finished</h2>
-        <p>Your estimated Weber fraction: <b>${w.mean.toFixed(3)}</b> (&plusmn; ${w.sd.toFixed(3)}).</p>
+        <p>Your Weber fraction: <b>${w.mean.toFixed(3)}</b> (&plusmn; ${w.sd.toFixed(3)}).</p>
         <p>Smaller means that you can tell apart circles that are closer in size.</p>
         <p>Press any key to see the data.</p>`;
     },
   };
 
-  jsPsych.run([instructions, ado.preload(), comparison, results]);
+  // ado.preload() waits until the model is ready.
+  jsPsych.run([instructions, ado.preload(), adaptive_trials, results]);
 </script>
