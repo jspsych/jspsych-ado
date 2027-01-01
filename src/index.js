@@ -32,6 +32,9 @@ export function createADO(jsPsych, config) {
   const participants = []; // simulated ones: each predicts the response to the next design
   let run, simulated, drawn;
   let estimate, posterior, scores; // from the last fit that worked
+  // Values that the priors allow, for the chains of all later fits to start at. Stan's own starts ignore the priors, and
+  // a chain that starts far from the right values may never get there.
+  let starts;
   let next; // the design to show, with its score
   let stop_reason = null;
   let pending = NOT_READY; // why `design` cannot be read now, or null
@@ -59,7 +62,7 @@ export function createADO(jsPsych, config) {
     );
     const possible = designs.flatMap((design, d) => grids[d].values.map((y) => [design, y]));
     const questions = [...rows, ...possible];
-    const how = trials.length ? { ...sampler, seed } : FIRST_FIT;
+    const how = trials.length ? { ...sampler, seed, starts } : FIRST_FIT;
     const fits = await run(stanData(rows, rows.length), [stanData(questions, rows.length)], how);
     const [{ names, nParameters }] = fits;
     const chains = fits.map((fit) => fit.predicted[0]);
@@ -74,7 +77,15 @@ export function createADO(jsPsych, config) {
       reported.map((name) => [name, summarize(fits.map((fit) => fit.columns[name]))]),
     );
     // Not later: the answers of a very consistent participant can look like a mistake in the model.
-    if (!trials.length) await checkModel(fits[0], questions);
+    if (!trials.length) {
+      await checkModel(fits[0], questions);
+      const n = fits[0].unconstrained.length / FIRST_FIT.samples;
+      starts = fits.flatMap(({ unconstrained }) =>
+        Array.from({ length: 20 }, (_, i) => unconstrained.slice(25 * i * n, (25 * i + 1) * n)),
+      );
+      // For each chain also the middle of Stan's own starts: if a prior is nearly flat, all the others are far away.
+      for (let i = 0; i < sampler.chains; i++) starts.push(new Float64Array(n));
+    }
     const draws = (name) => Float64Array.from(fits.flatMap((fit) => [...fit.columns[name]]));
     posterior = Object.fromEntries(reported.map((name) => [name, draws(name)]));
     if (trials.length < stop.trials && scores.some(({ failed }) => failed > 0.05))

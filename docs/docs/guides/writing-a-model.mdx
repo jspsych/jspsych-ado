@@ -110,10 +110,11 @@ model {
 
 Every parameter needs a prior, because the first question is chosen from the priors alone. The two numbers of
 `normal(0.7, 0.4)` are the mean and the standard deviation. `lognormal(0, 1)` is for parameters above 0, and its numbers
-are those of the logarithm: it expects 95% of all participants to have a `gamma` between 0.14 and 7. For values
-around 8, write `lognormal(log(8), 1)`. For good priors, think of the most extreme participants that you expect, and make
-sure that they are possible but not likely. The last line adds the log probability of the responses to `target`, Stan's
-running total.
+are those of the logarithm: it expects 95% of all participants to have a `gamma` between 0.14 and 7. For values around
+8, write `lognormal(log(8), 1)`. The second number says how different people are: with 1, 95% are within a factor of 7
+of the middle. For a factor of 4, write `log(4) / 2`. For good priors, think of the most extreme participants that you
+expect, and make sure that they are possible but not likely. The last line adds the log probability of the responses to
+`target`, Stan's running total.
 
 </li>
 </ol>
@@ -157,8 +158,8 @@ The trials are written as in [Getting started](/getting-started).
 The browser starts to compile the program at `createADO()`, while the participant reads the instructions.
 `ado.preload()` waits until it is ready. If there is a mistake in the program, you will see Stan's message instead of
 the experiment. Once it runs, look at [the range of each prior](/guides/recipes#see-what-each-answer-teaches-the-model),
-and let [simulated participants](/guides/recipes#try-the-study-with-simulated-participants) show whether the estimates
-come out right.
+and let [simulated participants](/guides/recipes#find-the-right-designs-for-your-priors) show which designs they need
+and whether the estimates come out right.
 
 If you prefer a file of its own, save the program as `my_model.stan` next to your page and write
 `model: "my_model.stan"`. The page then has to come from a web server.
@@ -185,15 +186,16 @@ If you prefer a file of its own, save the program as `my_model.stan` next to you
 | A number, such as a duration   | `{ min: 0, max: 5000 }` | `vector[N] y;`                      |
 
 Buttons are numbered from 0, but Stan's `categorical_lpmf()` and `ordered_logistic_lpmf()` count from 1, so write
-`y[n] + 1` there. For keys, response times and clicks, see the recipes
+`y[n] + 1` there. For a number, use a density, for example `normal_lpdf(y[n] | expected, sigma)` as in
+[magnitude_estimation](/reference/models#magnitude_estimation). For keys, response times and clicks, see the recipes
 [Use the keyboard](/guides/recipes#use-the-keyboard), [Model response times](/guides/recipes#model-response-times) and
 [Use the position of a click](/guides/recipes#use-the-position-of-a-click). How a choice and its response time become
 one number is in [Choice and response time](/guides/response-times).
 
-A range is only used to compare the designs. A response outside it still counts, with a warning in the console. If the
-console warns before the first trial that the model expects responses outside the range, the range is too narrow, or one
-of its 100 `steps` is larger than the noise in your model. Then widen it, or use more steps, such as
-`{ min: -5, max: 5, steps: 250 }`.
+A range is used to compare the designs, and simulated participants answer within it. A real response outside it still
+counts, with a warning in the console. If the console warns before the first trial that the model expects responses
+outside the range, the range is too narrow, or one of its 100 `steps` is larger than the noise in your model. Then widen
+it (with normal noise, even beyond the ends of a slider), or use more steps, such as `{ min: -5, max: 5, steps: 250 }`.
 
 ## Models that learn
 

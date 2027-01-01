@@ -142,8 +142,10 @@ as good. Adaptive trials help more where the right questions differ from person 
 
 ## For your own study
 
-- **Try it with simulated participants**, as in [the first recipe](/guides/recipes#try-the-study-with-simulated-participants).
-  The plugin for the dots cannot be simulated, so use another one for the test. In `dots`, replace the first line:
+- **Try it with simulated participants.** The recipe
+  [Find the right designs for your priors](/guides/recipes#find-the-right-designs-for-your-priors) works with the dots as
+  they are. For [Try the study with simulated participants](/guides/recipes#try-the-study-with-simulated-participants),
+  use another plugin, because the one for the dots cannot be simulated. In `dots`, replace the first line:
 
   ```js
   type: jsPsychHtmlKeyboardResponse, // for the test only
@@ -240,11 +242,14 @@ number_of_dots: () => Math.round(480 / refresh_rate), // 8 at 60 Hz, 4 at 120 Hz
 </details>
 
 **Another task** can use the same program. In place of the coherence, it takes any number to which the drift rate is roughly
-proportional, such as the difference between two prices. Two things have to change:
+proportional, such as the difference between two prices. Three things have to change:
 
-- The number must be about as large as the coherence, at most about 0.5. Otherwise, Stan can get stuck far from the right
-  values, even if [the prior](/guides/writing-a-model#say-what-you-know-beforehand) of $$k$$ fits. For numbers up to 100,
-  write `real drift = k * number[n] / 200;`.
+- [The prior](/guides/writing-a-model#say-what-you-know-beforehand) of $$k$$ must suit the unit of the number, because the
+  drift rate is their product. Numbers up to 100 are 200 times as large as the coherences here, so $$k$$ is 200 times as
+  small: `k ~ lognormal(log(0.04), 0.7)`.
+- The list should reach from small numbers to the largest that your task allows, because in this model the ends teach
+  the most about everybody. [Simulated participants](/guides/recipes#find-the-right-designs-for-your-priors) show how
+  close the estimates get with it.
 - jsPsych's keyboard plugins do not set `data.correct`, so
   [compare the key yourself](/guides/recipes#score-answers-as-correct-or-incorrect). If the number can be negative, `y` is
   positive for the option that a positive number favors, and negative for the other.

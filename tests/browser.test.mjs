@@ -97,11 +97,21 @@ function simulate() {
   });
 }
 
+/** Runs in the page instead: demos/simulated_study.js has reported about the first participant. */
+function report() {
+  setInterval(() => {
+    const text = document.querySelector("simulated-study")?.shadowRoot.textContent;
+    if (/1 of 40 so far|cannot continue/.test(text))
+      window.outcome = text.includes("How close are the estimates?") ? "ok" : text;
+  }, 50);
+}
+
 describe("demos", { concurrency: 4 }, () => {
   for (const entry of readdirSync(join(root, "demos"), { withFileTypes: true }))
     if (entry.isDirectory())
       test(entry.name, () => passes(`${here}demos/${entry.name}/`, simulate));
   test("posterior_dots.js", () => passes(`${here}demos/delay_discounting/?dots=1`, simulate));
+  test("simulated_study.js", () => passes(`${here}demos/delay_discounting/?simulate=1`, report));
   test("random_dot_motion with the simulated participant of its guide", async (t) => {
     const folder = mkdtempSync(join(tmpdir(), "jspsych-ado-"));
     t.after(() => rmSync(folder, { recursive: true }));
@@ -128,13 +138,16 @@ test("the published files", async (t) => {
 
   await t.test("the README's first example, opened as a file, loads them from a CDN", async () => {
     const [, page] = read("README.md").match(/```html\n([\s\S]*?)```/);
-    const [, dots] = read("README.md").match(/```js\n([^`]*posteriorDots[^`]*)```/);
+    const recipes = [...read("README.md").matchAll(/```js\n([^`]*getURLVariable[^`]*)```/g)];
+    assert.equal(recipes.length, 2);
+    const lines = recipes.map(([, code]) => code).join("");
     const cdn = `https://unpkg.com/jspsych-ado@${version}/`;
     assert.ok(page.includes(cdn), `the example does not load ${cdn}`);
     const study = join(folder, "study.html");
     const published = await serve(join(folder, "node_modules/jspsych-ado"));
-    writeFileSync(study, page.replace("  jsPsych.run(", `${dots}$&`).replaceAll(cdn, published));
+    writeFileSync(study, page.replace("  jsPsych.run(", `${lines}$&`).replaceAll(cdn, published));
     await passes(`${pathToFileURL(study).href}?dots=1`, simulate);
+    await passes(`${pathToFileURL(study).href}?simulate=1`, report);
   });
 
   await t.test("build with Vite", async () => {

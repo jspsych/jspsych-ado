@@ -5,7 +5,7 @@ import { createADO, models } from "jspsych-ado";
 const jsPsych = initJsPsych();
 const ado = createADO(jsPsych, {
   model: models.hyperbolic,
-  designs: { t_ss: 0, t_ll: [5, 30, 90], r_ss: [20, 40, 60], r_ll: 80 },
+  designs: { t_ss: 0, t_ll: [5, 30, 90], r_ss: { min: 20, max: 60, step: 20 }, r_ll: 80 },
   responses: [0, 1],
   stop: { trials: 40 },
 });

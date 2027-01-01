@@ -81,7 +81,8 @@ A task is not a part of the package: it is an ordinary jsPsych timeline, so a ne
 ### Updating stanli
 
 `core/stanli` is a published release plus `jspsych-ado.patch`. The patch lets a page load the files from another address,
-and evaluates the program for other data at every posterior draw, as CmdStan's `generate_quantities` does.
+evaluates the program for other data at every posterior draw, as CmdStan's `generate_quantities` does, and lets a chain
+begin at the most probable of some given values.
 `index.mjs` is saved as `index.js`, because some servers send `.mjs` files with a type that browsers refuse.
 Never edit the copy by hand; `npm run check` compares it with the release.
 

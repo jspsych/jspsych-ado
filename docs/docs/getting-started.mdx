@@ -75,7 +75,7 @@ const ado = createADO(jsPsych, {
   designs: {
     t_ss: 0, // days until the smaller amount (0 is now)
     t_ll: [2, 7, 14, 30, 90, 180, 365], // days until the larger amount
-    r_ss: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75], // smaller amount
+    r_ss: { min: 5, max: 75, step: 5 }, // smaller amount: 5, 10, ..., 75
     r_ll: 80, // larger amount
   },
   stop: { trials: 40 },
@@ -83,9 +83,10 @@ const ado = createADO(jsPsych, {
 ```
 
 - **`model`** is the built-in model for choices like these, known as delay discounting.
-- **`designs`** gives the possible values of each design variable. Keep their names, because the model uses them: `t` is a
-  time and `r` a reward, `ss` the smaller, sooner one and `ll` the larger, later one. Every combination is a possible
-  question, so there are 7 × 15 = 105 of them here. jspsych-ado never asks anything that is not on your list.
+- **`designs`** gives the possible values of each design variable, as a list or as a range with equal steps. Keep their
+  names, because the model uses them: `t` is a time and `r` a reward, `ss` the smaller, sooner one and `ll` the larger,
+  later one. Every combination is a possible question, so there are 7 × 15 = 105 of them here. jspsych-ado never asks
+  anything else.
 - **`stop`** ends the adaptive part after 40 trials.
 
 As soon as the browser reaches this line, it starts to load and compile the model in the background.
@@ -190,11 +191,14 @@ column.
 
 ## Before you collect data
 
-1. **Let simulated participants take part.** They follow the model with parameters that you choose, so you see whether
-   the estimates come out right and how many trials you need. The
+1. **Let a simulated participant take part.** It follows the model with parameters that you choose, so you see whether the
+   whole experiment works and the estimates come out right. The
    [first recipe](/guides/recipes#try-the-study-with-simulated-participants) shows how.
-2. **Check that the priors suit your study.** A prior is what the model believes before the first answer. The built-in
-   ones are listed [with each model](/reference/models). `hyperbolic`, for example, suits amounts up to about 1,000.
+2. **Check that the priors and the questions suit your study.** A prior is what the model believes before the first
+   answer, so it says which participants you expect. The built-in ones are listed [with each model](/reference/models).
+   `hyperbolic`, for example, suits amounts up to about 1,000. With your priors,
+   [40 simulated participants](/guides/recipes#find-the-right-designs-for-your-priors) show which questions people need,
+   and how many.
 3. **Keep the browser's console open** while you try it. Warnings from the Stan compiler and from the package appear
    there.
 4. **Think of double clicks.** The second click would answer the next question, unread. With `enable_button_after: 300` in
