@@ -1,7 +1,7 @@
 # Demos
 
-Complete experiments, one page each. They run at `https://jspsych.github.io/jspsych-ado/demos/<name>/`, or at
-`/demos/<name>/` on a static server started in the root of the repository (`npx http-server`, `python3 -m http.server`).
+Complete experiments, one page each. They run at `https://jspsych.github.io/jspsych-ado/demos/<name>/`, or
+[on your own computer](https://jspsych.github.io/jspsych-ado/demos#run-them-on-your-computer).
 In your own page, import from the address in the [quick start](../README.md#quick-start), not from `../../src/index.js`.
 
 | Demo                                                        | Shows                                                                                                              |
