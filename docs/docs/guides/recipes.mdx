@@ -316,7 +316,8 @@ const save = { type: jsPsychCallFunction, func: () => ado.toJSON() };
 ```
 
 With the same version of the package, this repeats the run in any browser, with the same questions and estimates unless
-a fit failed. `saved` is the `value` of that row:
+a fit failed. Another version may ask other questions, and then the estimates are wrong without a message. `saved` is
+the `value` of that row, and `saved.version` the version:
 
 ```js
 const again = createADO(jsPsych, saved.config);
