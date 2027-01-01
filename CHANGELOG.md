@@ -6,7 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 While the package is pre-1.0, minor versions may include breaking changes.
 
-## [Unreleased]
+## [0.5.0] - 2027-01-01
+
+Experiments that follow the documentation of 0.4 work without changes. Only a run that was saved with 0.4
+(`ado.toJSON()`) has to be repeated or continued with 0.4, because 0.5 asks other questions after the same answers.
 
 - A new demo, [`random_dot_motion`](https://jspsych.github.io/jspsych-ado/demos/random_dot_motion/), learns from the
   choice and from the response time, with the diffusion decision model. The guide
@@ -16,14 +19,25 @@ While the package is pre-1.0, minor versions may include breaking changes.
 - `demos/posterior_dots.js` shows them below a running experiment, as piles of dots that move with each answer
   ([example](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/?dots=1)). The README says how to turn it on in
   an experiment of your own while you test it.
+- `demos/simulated_study.js` shows before a study which designs its priors need: 40 simulated participants take part, with
+  parameters from the whole range of the priors, and the page reports which designs are chosen for whom, how far the
+  estimates are off after more and more trials, and whether the sampler works
+  ([example](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/?simulate=1)). The README says how to use it.
 - Fixed: if a parameter was far from 1, such as a rate of 0.04, one of Stan's two chains could get stuck far from the
   right value and stay there for the rest of the session. With the diffusion decision model and a design variable with
   values up to 100, one parameter was then estimated 19 to 169 times too large, in 15 of 120 simulated sessions. Now all
   chains start at values that the priors allow, and this happened in none of the 120. In data from 0.4, you recognize
-  such a session by an `ado_rhat` far above 2 in the last trials.
+  such a session by an `ado_rhat` far above 2 in the last trials. With the built-in model of delay discounting, whose
+  `k` is also small, it happened in none of 180 simulated sessions.
 - The code of the demos is easier to follow. All demos have the same structure, each trial has a name, and
   comments say what `ado.design` and `ado.update()` are for.
-- The demo `line_length_discrimination` and its model now count in pixels: `delta` is 1 to 20, for lines of 200.
+- Two demos count in other units: `line_length_discrimination` and its model in pixels (`delta` is 1 to 20, for lines of
+  200), and `delay_discounting_tutorial` in days instead of weeks.
+- `line_length_discrimination` no longer takes the keys A, B and C, and `magnitude_estimation` has no option `?simulate=`
+  any more. [The first recipe](https://jspsych.github.io/jspsych-ado/guides/recipes#try-the-study-with-simulated-participants)
+  shows simulated participants in any experiment.
+- Fixed in the demos `delay_discounting` and `line_length_discrimination`: on a touch screen, the next question arrived
+  with an option that looked chosen.
 - The README is shorter: details about models, recipes and hosting are now only in the guides of the new [website](https://jspsych.github.io/jspsych-ado/).
 
 ## [0.4.0] - 2026-12-30
@@ -381,6 +395,7 @@ server and no Python).
   fallback for static pages.
 - Per-task CSS, committed compiled models, and the vendored tinystan sampler.
 
+[0.5.0]: https://github.com/jspsych/jspsych-ado/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/jspsych/jspsych-ado/compare/b07ffe4...v0.4.0
 [0.3.1]: https://github.com/jspsych/jspsych-ado/compare/v0.3.0...b07ffe4
 [0.3.0]: https://github.com/jspsych/jspsych-ado/compare/v0.2.0...v0.3.0
