@@ -29,5 +29,6 @@ a page that you open as a file cannot read the files next to it.
 ## Run them on your computer
 
 Download the [repository](https://github.com/jspsych/jspsych-ado) and start a web server in its folder. If you have
-[Node.js](https://nodejs.org), `npx http-server` does this, and `python3 -m http.server` works too. Then open
-`/demos/delay_discounting/`, or another one, at the address that it prints.
+[Node.js](https://nodejs.org), `npx http-server -c-1` does this, and `python3 -m http.server 8080` works too. Then open
+`http://localhost:8080/demos/delay_discounting/`, or another one. If you change a file and the browser still shows the old
+version, press Ctrl + Shift + R, or Cmd + Shift + R on a Mac (in Chrome and Firefox).
