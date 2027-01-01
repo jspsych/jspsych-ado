@@ -247,8 +247,17 @@ test("answers that the model hardly expected still count", async () => {
   const same = { model: program(number("normal_lpdf(y[n] | a, exp(b))")), responses: RANGE };
   // Always 1: this makes b > 1.5 likely, for which the model fails at a design that is never shown. The console says so.
   const always = { model: program({ block: each("x[n] == 0 && b > 1.5 ? log(-b) : b * x[n]") }) };
+  // No chain can begin at one of its candidates: they are impossible, or the density has no gradient there.
+  const surprise = (logit) => ({
+    model: program({
+      priors: "a ~ normal(5, 0.1); b ~ std_normal();",
+      block: each(`a > -1 ? ${logit} : b * x[n]`),
+    }),
+  });
   for (const [options, response, warning] of [
     [same, 0.09, /^$/],
+    [surprise("negative_infinity()"), 1, /^$/],
+    [surprise("lmultiply(0 * a, 0 * a)"), 1, /^$/],
     [always, 1, /log_lik is not a number for some .* Stan says: .* parameter is -?nan/], // -nan on Intel and AMD
   ]) {
     const ado = await start(options);
@@ -256,6 +265,64 @@ test("answers that the model hardly expected still count", async () => {
     while (!ado.done) await ado.update(response);
     assert.deepEqual(new Set(ado.history.map((trial) => trial.error)), new Set([undefined]));
     assert.match(warnings.splice(0).join(), warning);
+  }
+});
+
+/** What a session finds out about a parameter: the chains must agree, so all of them began at a good value. */
+async function found(name, options, respond) {
+  const ado = await start(options);
+  while (!ado.done) await ado.update(respond(ado.design));
+  const { mean, rhat } = ado.estimate()[name];
+  assert.ok(rhat < 1.1, `${name} = ${mean}, R-hat ${rhat}`);
+  return mean;
+}
+
+// Stan's own starts for `k` are around 1. From there, one of the two chains never found a value of about 0.04.
+test("a parameter that is far from 1", async () => {
+  const demo = new URL("../demos/random_dot_motion/index.html", import.meta.url);
+  const [, model] = readFileSync(demo, "utf8").match(/const model = `([^`]+)`/);
+  const options = {
+    model: model.replace("log(8)", "log(0.04)"), // the coherence is in percent here
+    designs: { coherence: 100 },
+    responses: { min: -5, max: 5, steps: 250 },
+    stop: { trials: 2 },
+    seed: 37,
+  };
+  const seconds = [0.57, 0.46];
+  const k = await found("k", options, () => seconds.shift());
+  assert.ok(k < 0.2, `k = ${k}`);
+});
+
+// Several values of `a` nearly explain the answers: only the most probable of a chain's starts leads to the right one.
+test("a likelihood with many peaks", async () => {
+  const options = {
+    model: program({
+      ...number("normal_lpdf(y[n] | sin(4 * a * x[n]), 0.3)"),
+      priors: "a ~ std_normal(); b ~ normal(100, 1);", // so that the order of the parameters counts
+    }),
+    designs: { x: [0.6, 1.4] },
+    responses: RANGE,
+    stop: { trials: 6 },
+    seed: 3,
+  };
+  const a = await found("a", options, ({ x }) => Math.sin(4 * -0.8 * x));
+  assert.ok(Math.abs(a + 0.8) < 0.1, `a = ${a}`);
+});
+
+// Nearly all values that this prior allows are far away, where the answers do not say in which direction to go.
+test("a prior that is nearly flat", async () => {
+  const options = {
+    model: program({
+      ...number("normal_lpdf(y[n] | inv_logit(4 * (x[n] - a)), 0.1)"),
+      priors: "a ~ normal(0, 1000); b ~ std_normal();",
+    }),
+    designs: { x: [-3, -2, -1, 0, 1, 2, 3] },
+    responses: RANGE,
+  };
+  // Without a start near 0, one chain gets lost with the first seed, and the other one with the second.
+  for (const seed of [9, 21]) {
+    const a = await found("a", { ...options, stop: { trials: 4 }, seed }, ({ x }) => x > 0.5);
+    assert.ok(Math.abs(a) < 3, `a = ${a}`);
   }
 });
 
@@ -751,4 +818,15 @@ test("refused: mistakes in the options", async () => {
     [{ data: { y: [0, 1] } }, /the library sets y; remove yours/],
   ])
     assert.match(String(await verdict({}, options)), message);
+});
+
+// Its starts are then too long. They would break the engine for all later tests, so this one is the last.
+test("a program that has fewer parameters after some answers", async () => {
+  const model = program({
+    data: "int answered;",
+    parameters: "vector[answered > 5 ? 0 : 5] z;",
+    priors: `${PRIORS} z ~ std_normal();`,
+  });
+  const { history } = await finished({ model });
+  assert.ok(history.every((trial) => !trial.error));
 });

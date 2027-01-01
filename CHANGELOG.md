@@ -15,6 +15,11 @@ While the package is pre-1.0, minor versions may include breaking changes.
 - `demos/posterior_dots.js` shows them below a running experiment, as piles of dots that move with each answer
   ([example](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/?dots=1)). The README says how to turn it on in
   an experiment of your own while you test it.
+- Fixed: if a parameter was far from 1, such as a rate of 0.04, one of Stan's two chains could get stuck far from the
+  right value and stay there for the rest of the session. With the diffusion decision model and a design variable with
+  values up to 100, one parameter was then estimated 19 to 169 times too large, in 15 of 120 simulated sessions. Now all
+  chains start at values that the priors allow, and this happened in none of the 120. In data from 0.4, you recognize
+  such a session by an `ado_rhat` far above 2 in the last trials.
 - The code of the demos is easier to follow. All demos have the same structure, each trial has a name, lists
   are written out, and comments say what `ado.design` and `ado.update()` are for.
 - The demo `line_length_discrimination` and its model now count in pixels: `delta` is 1 to 20, for lines of 200.

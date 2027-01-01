@@ -76,8 +76,9 @@ The first two adaptive trials of a simulated participant, without the columns th
   and for a study that uses the estimate right away.
 - **`ado_information` falls** during a session, because there is less left to learn.
 - **`ado_rhat` above 1.05** in single early trials is normal. If it stays there, raise `warmup` and `samples` in
-  [`sampler`](/reference/create-ado#sampler). If it stays above 10, the sampler got stuck far from the right values: divide
-  the design variable by some number, so that the parameters are closer to 1, and change their priors to match.
+  [`sampler`](/reference/create-ado#sampler). If it stays above 2, very different values usually explain the same
+  answers, such as 2 and -2 for `a` in `abs(a)`, and the estimate lies between them. Then give the parameter a limit that
+  leaves only one of them, such as `real<lower=0> a`.
 - **Rows with `ado_error`** have the design and the response, so you can use them in your analysis. Their estimates are
   those of the last trial that worked.
 
