@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 While the package is pre-1.0, minor versions may include breaking changes.
 
-## [0.5.0] - 2026-12-31
+## [0.5.0] - 2027-01-01
 
 Experiments that follow the documentation of 0.4 work without changes. Only a run that was saved with 0.4
 (`ado.toJSON()`) has to be repeated or continued with 0.4, because 0.5 asks other questions after the same answers.
