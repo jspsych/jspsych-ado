@@ -8,7 +8,8 @@ While the package is pre-1.0, minor versions may include breaking changes.
 
 ## [0.5.0] - 2026-12-31
 
-Nothing that the documentation of 0.4 describes has to change.
+Experiments that follow the documentation of 0.4 work without changes. Only a run that was saved with 0.4
+(`ado.toJSON()`) has to be repeated or continued with 0.4, because 0.5 asks other questions after the same answers.
 
 - A new demo, [`random_dot_motion`](https://jspsych.github.io/jspsych-ado/demos/random_dot_motion/), learns from the
   choice and from the response time, with the diffusion decision model. The guide
@@ -26,10 +27,17 @@ Nothing that the documentation of 0.4 describes has to change.
   right value and stay there for the rest of the session. With the diffusion decision model and a design variable with
   values up to 100, one parameter was then estimated 19 to 169 times too large, in 15 of 120 simulated sessions. Now all
   chains start at values that the priors allow, and this happened in none of the 120. In data from 0.4, you recognize
-  such a session by an `ado_rhat` far above 2 in the last trials.
+  such a session by an `ado_rhat` far above 2 in the last trials. With the built-in model of delay discounting, whose
+  `k` is also small, it happened in none of 180 simulated sessions.
 - The code of the demos is easier to follow. All demos have the same structure, each trial has a name, and
   comments say what `ado.design` and `ado.update()` are for.
-- The demo `line_length_discrimination` and its model now count in pixels: `delta` is 1 to 20, for lines of 200.
+- Two demos count in other units: `line_length_discrimination` and its model in pixels (`delta` is 1 to 20, for lines of
+  200), and `delay_discounting_tutorial` in days instead of weeks.
+- `line_length_discrimination` no longer takes the keys A, B and C, and `magnitude_estimation` has no option `?simulate=`
+  any more. [The first recipe](https://jspsych.github.io/jspsych-ado/guides/recipes#try-the-study-with-simulated-participants)
+  shows simulated participants in any experiment.
+- Fixed in the demos `delay_discounting` and `line_length_discrimination`: on a touch screen, the next question arrived
+  with an option that looked chosen.
 - The README is shorter: details about models, recipes and hosting are now only in the guides of the new [website](https://jspsych.github.io/jspsych-ado/).
 
 ## [0.4.0] - 2026-12-30
