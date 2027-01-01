@@ -12,7 +12,8 @@ async function load() {
 /**
  * Compile Stan source; resolves to run(data, questions, sampler) -> one fit per chain. `questions` is a list of data for
  * the same program: fit.predicted[i].values holds its log_lik at every posterior draw, one draw after another, and with
- * `density` fit.predicted[i].lp the log density of the model block. A run may take `seconds`.
+ * `density` fit.predicted[i].lp the log density of the model block. The chains share out `starts`, draws like those in
+ * fit.unconstrained, and each begins at the most probable of its own. A run may take `seconds`.
  */
 export async function compile(code) {
   const signal = AbortSignal.timeout(300000); // with the download of the compiler
@@ -22,13 +23,14 @@ export async function compile(code) {
     },
   );
   for (const warning of warnings) console.warn(`jspsych-ado: ${warning}`);
-  return (data, questions, { chains, density, seconds = 30, ...sampler }) => {
+  return (data, questions, { chains, density, starts = [], seconds = 30, ...sampler }) => {
     const signal = AbortSignal.timeout(1000 * seconds);
     const fits = Array.from({ length: chains }, (_, i) =>
       engine.sample({
         mir,
         data: json(data),
         predict: questions && { data: questions.map(json), output: "log_lik", density },
+        starts: starts.filter((_, j) => j % chains === i),
         chainId: i + 1,
         signal,
         ...sampler,

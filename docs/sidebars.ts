@@ -4,6 +4,7 @@ const sidebars: SidebarsConfig = {
   guides: [
     "guides/how-it-works",
     "guides/writing-a-model",
+    "guides/response-times",
     "guides/recipes",
     "guides/browsers-and-hosting",
     "guides/moving-from-0.3",

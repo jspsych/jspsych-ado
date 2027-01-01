@@ -9,29 +9,30 @@
        busy: true,
        dead: false,
        cancel: null,
-@@ -592,9 +592,11 @@
+@@ -635,9 +635,12 @@
        sampler,
        maxError: runOpts.maxError == null ? 0 : runOpts.maxError,
        pathfinderInit,
 +      // jspsych-ado: { data: [...], output, density }, see predict() in worker.js
 +      ...(runOpts.predict && { mir, predict: { ...runOpts.predict, data: runOpts.predict.data.map(serializeData) } }),
++      starts: runOpts.starts,
      }, { ...runOpts, key: modelKey }).then((done) => {
        const { names, samples: nSamples, generatedStart, pathfinder,
 -              sampler: usedSampler, maxDepth } = done;
-+              sampler: usedSampler, maxDepth, predicted, nParameters } = done;
++              sampler: usedSampler, maxDepth, predicted, unconstrained, nParameters } = done;
        const ms = stancMs > 0
            ? { ...done.ms, stanc: stancMs,
                total: done.ms.total + stancMs }
-@@ -606,7 +608,7 @@
+@@ -649,7 +652,7 @@
        });
        const samplerStats = done.samplerStats
            ? new Float64Array(done.samplerStats) : null;
 -      return { names, samples: nSamples, generatedStart, columns, ms,
-+      return { names, samples: nSamples, generatedStart, columns, ms, predicted, nParameters,
++      return { names, samples: nSamples, generatedStart, columns, ms, predicted, unconstrained, nParameters,
                 pathfinder, sampler: usedSampler, maxDepth, samplerStats };
      });
    }
-@@ -844,3 +846,11 @@
+@@ -887,3 +890,11 @@
  export function diagnoseReport(fits, opts) {
    return runtime().diagnoseReport(fits, opts);
  }
@@ -74,7 +75,7 @@
  }
  
  // The MIR and the compiler's warnings. Defaults to stanli_compile_model
-@@ -325,6 +327,7 @@
+@@ -387,15 +389,32 @@
      i32("warmup", warmup);
      i32("samples", samples);
      i32("refresh", live ? 1 : 0);
@@ -82,16 +83,32 @@
      new Float64Array(M.HEAPF64.buffer, optsPtr + so.fields.delta, 1)[0] =
          +req.delta;
      if (initPtr) u32("inits", initPtr);
-@@ -334,6 +337,8 @@
++    // jspsych-ado: the chain begins at the most probable of req.starts (on the unconstrained scale), because a posterior
++    // can have several peaks. If none is possible, or the number of parameters has changed, Stan looks for one itself.
++    const n = Number(M._stanli_n_unconstrained(model));
++    const lpPtr = scope.alloc(8 * (1 + n));  // the log density, and then its gradient
++    let best = -Infinity;
++    for (const start of req.starts?.filter((x) => x.length === n) ?? []) {
++      const startPtr = scope.alloc(8 * n);
++      M.HEAPF64.set(start, startPtr / 8);
++      if (M._stanli_grad(model, startPtr, 1, lpPtr, lpPtr + 8, 0, 0) !== 0) continue;
++      const found = M.HEAPF64.slice(lpPtr / 8, lpPtr / 8 + 1 + n);
++      if (found[0] > best && found.every(Number.isFinite)) {
++        best = found[0];
++        u32("inits", startPtr);
++      }
++    }
+     if (warmup === 0)
+       new Int32Array(M.HEAPF64.buffer,
+                      metricPtr + mo.fields.adapt_engaged, 1)[0] = 0;
  
      const valuesPtr = scope.alloc(8 * samples * width);
      const statsPtr = scope.alloc(8 * samples * 7);
-+    const n = Number(M._stanli_n_unconstrained(model));
 +    const drawsPtr = req.predict ? scope.alloc(8 * samples * n) : 0;
      // refresh 1 calls back after every transition; the row of a sampling
      // transition is already in `values` then.
      const cbPtr = !live ? 0 : scope.addFn((chain, iteration, total, isWarmup) => {
-@@ -345,15 +350,56 @@
+@@ -407,15 +426,57 @@
        new Uint32Array(M.HEAPF64.buffer, runCbPtr + co.fields.progress, 1)[0] =
            cbPtr;
      const rc = M._stanli_sample(
@@ -101,6 +118,7 @@
      if (rc !== 0) throw new Error(M.UTF8ToString(errPtr));
      return {
        cols: transposeCols(M, valuesPtr, samples, width),
++      unconstrained: req.predict && M.HEAPF64.slice(drawsPtr / 8, drawsPtr / 8 + samples * n),
 +      predicted: req.predict?.data.map((json) => predict(M, req, json, drawsPtr, n, samples, errPtr, errLen)),
        stats: M.HEAPF64.slice(statsPtr / 8, statsPtr / 8 + samples * 7),
        maxDepth: new Int32Array(M.HEAPF64.buffer,
@@ -149,32 +167,35 @@
    });
  }
  
-@@ -545,6 +591,7 @@
+@@ -607,6 +668,8 @@
        let samplerStats = null;
        let maxDepth = null;  // NUTS only
        let cols = null;  // output columns, column-major
 +      let predicted;
++      let unconstrained;
        if (sampler === "pathfinder") {
          const run = samplePathfinder(M, model, req, samples, nCon, errPtr,
                                       errLen);
-@@ -564,6 +611,7 @@
+@@ -626,6 +689,8 @@
          const run = sampleNuts(M, model, req, warmup, samples, initPtr, nCon,
                                 live, errPtr, errLen);
          cols = run.cols;
 +        predicted = run.predicted;
++        unconstrained = run.unconstrained;
          samplerStats = run.stats;
          maxDepth = run.maxDepth;
        }
-@@ -575,6 +623,8 @@
+@@ -637,6 +702,9 @@
            maxDepth,
            samplerStats: samplerStats ? samplerStats.buffer : null,
            columns: cols.buffer,
 +          predicted,
++          unconstrained,
 +          nParameters: Number(M._stanli_n_constrained(model)),
            // Tells the page whether this model depends on its build seed.
            tdRng,
            ms: {
-@@ -584,7 +634,7 @@
+@@ -646,7 +714,7 @@
              total: performance.now() - t0,
            },
          },

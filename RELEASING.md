@@ -21,6 +21,8 @@ needed. Do this at most two days before the first release, because an unused con
    end of the file.
 3. Run `npm run check`, commit, and `git tag vX.Y.Z`.
 4. `git push origin main && git push origin vX.Y.Z`, then watch **Actions**. If a check fails, nothing is published.
-   Pushed together, the tag would start a release even if `main` is refused.
+   Pushed together, the tag would start a release even if `main` is refused. The website changes when npm has the new
+   version, because its examples load it from there. If that takes more than an hour, run the failed job again.
+5. `gh release create vX.Y.Z --verify-tag`, with the version's text from the changelog.
 
 Before 1.0, a new minor version may contain breaking changes; a new patch version does not.

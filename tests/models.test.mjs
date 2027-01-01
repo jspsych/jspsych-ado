@@ -140,6 +140,24 @@ for (const [file, { truth, trials, posterior, predictions }] of Object.entries(r
   });
 }
 
+test("demos/random_dot_motion: the accuracy and the mean response time of a diffusion", async () => {
+  const page = readFileSync(
+    new URL("../demos/random_dot_motion/index.html", import.meta.url),
+    "utf8",
+  );
+  const run = await compile(withKnownParameters(page.match(/const model = `([^`]+)`/)[1]));
+  const [k, a, t0, coherence, step] = [8, 1.4, 0.4, 0.128, 0.005];
+  const y = Array.from({ length: 3200 }, (_, i) => (i - 1599.5) * step); // -8 to 8 seconds
+  const data = { N: y.length, y, coherence: y.map(() => coherence), k, a, t0 };
+  const [{ columns }] = await run(data, null, { chains: 1, warmup: 0, samples: 1, seed: 1 });
+  const density = (n) => Math.exp(columns[`log_lik.${n}`][0]);
+  const expect = (of) => y.reduce((sum, value, i) => sum + step * density(i + 1) * of(value), 0);
+  const drift = k * coherence;
+  const time = t0 + (a / (2 * drift)) * Math.tanh((a * drift) / 2);
+  assert.ok(Math.abs(expect((value) => value > 0) - 1 / (1 + Math.exp(-a * drift))) < 1e-6);
+  assert.ok(Math.abs(expect(Math.abs) - time) < 1e-6);
+});
+
 test("known parameters in a program with functions, comments, and a message with a brace", () => {
   const code = `
     functions { /* { */ real twice(real x) { return 2 * x; } } // {

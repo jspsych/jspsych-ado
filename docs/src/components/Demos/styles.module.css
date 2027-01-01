@@ -1,6 +1,7 @@
 .demos {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  /* at most three columns */
+  grid-template-columns: repeat(auto-fill, minmax(min(max(17rem, 30%), 100%), 1fr));
   gap: 1.25rem;
   margin: 2.25rem 0 0;
   padding: 0;

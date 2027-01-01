@@ -7,10 +7,10 @@
 <link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
 
 <script type="module">
-  import { createADO } from "../../src/index.js";
+  import { createADO } from "../../src/index.js"; // for your own page, see README.md
 
-  // The whole model. It is compiled in the browser while the instructions are on screen.
-  const exponential = `
+  // The model in Stan. The browser compiles it while the participant reads the instructions.
+  const model = `
     data {
       int<lower=0> N;                      // number of trials
       vector[N] t_ll;                      // delay to the later reward
@@ -24,23 +24,27 @@
     }
     transformed parameters {
       vector[N] log_lik;                   // log probability of each response
-      for (n in 1:N)
-        log_lik[n] = bernoulli_logit_lpmf(y[n] | tau * (r_ll[n] * exp(-k * t_ll[n]) - r_ss[n]));
+      for (n in 1:N) {
+        real value = r_ll[n] * exp(-k * t_ll[n]);  // what the later reward is worth now
+        real log_odds = tau * (value - r_ss[n]);   // of choosing it
+        log_lik[n] = bernoulli_logit_lpmf(y[n] | log_odds);
+      }
     }
     model {
-      k ~ lognormal(-4, 2);
-      tau ~ lognormal(-1, 1.5);
+      k ~ lognormal(-4, 2);                // most people: 0.0004 to 0.9 per week
+      tau ~ lognormal(-1, 1.5);            // most people: 0.02 to 7 per dollar
       target += sum(log_lik);
     }`;
 
   const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
 
+  // For each trial, ADO picks one of the most informative of these designs.
   const ado = createADO(jsPsych, {
-    model: exponential,
+    model: model,
     designs: {
-      t_ll: [2, 3, 4, 6, 8, 12, 26, 52, 104, 260], // weeks
-      r_ss: Array.from({ length: 79 }, (_, i) => i + 1), // 1 to 79
-      r_ll: 80,
+      t_ll: [2, 3, 4, 6, 8, 12, 26, 52, 104, 260], // delay to the later reward, in weeks
+      r_ss: { min: 5, max: 75, step: 5 }, // amount now: 5, 10, ..., 75
+      r_ll: 80, // amount later
     },
     stop: { trials: 42 },
   });
@@ -52,20 +56,20 @@
     choices: ["Start"],
   };
 
+  // ado.design is what to show now.
+  // ado.update() learns from the response and picks the next design.
   const choice = {
-    timeline: [
-      {
-        type: jsPsychHtmlButtonResponse,
-        stimulus: "<p>Which would you prefer?</p>",
-        choices: () => [
-          `$${ado.design.r_ss} now`,
-          `$${ado.design.r_ll} in ${ado.design.t_ll} weeks`,
-        ],
-        on_finish: (data) => ado.update(data.response),
-      },
-    ],
+    type: jsPsychHtmlButtonResponse,
+    stimulus: "<p>Which would you prefer?</p>",
+    choices: () => [`$${ado.design.r_ss} now`, `$${ado.design.r_ll} in ${ado.design.t_ll} weeks`],
+    on_finish: (data) => ado.update(data.response), // y in the model: 0 = now, 1 = later
+  };
+
+  const adaptive_trials = {
+    timeline: [choice],
     loop_function: () => !ado.done,
   };
 
-  jsPsych.run([instructions, ado.preload(), choice]);
+  // ado.preload() waits until the model is ready.
+  jsPsych.run([instructions, ado.preload(), adaptive_trials]);
 </script>

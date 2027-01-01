@@ -266,7 +266,7 @@ export async function simulated_choices() {
   measured(ado, truth);
 }
 
-/** The same if the response is a number, here a reaction time. */
+/** The same if the response is a number, here a response time. */
 export async function simulated_numbers() {
   const jsPsych = initJsPsych();
   jsPsych.randomization.setSeed("simulated");
@@ -321,4 +321,173 @@ export async function dots() {
     const third = ++ado.trial_count / 3;
     ado.history.push({ trial: ado.trial_count, design: { x: third }, response: third });
   }
+}
+
+/** demos/simulated_study.js: participants from the priors of a right, an ambiguous and a wrong model. */
+export async function simulated_study() {
+  const { simulatedStudy } = await import(`${origin}/demos/simulated_study.js`);
+  const jsPsych = initJsPsych();
+  const study = async (mean, ends, prior) => {
+    const model = `
+      data { int<lower=0> N; vector[N] x; vector[N] y; }
+      parameters { vector<lower=-5, upper=5>[2] a; }
+      model { a ~ std_normal(); y ~ normal(${mean}, 0.1); }
+      generated quantities {
+        real noise = 0.1;
+        vector[N] log_lik;
+        for (n in 1:N) log_lik[n] = normal_lpdf(y[n] | ${mean.replace("x", "x[n]")}, noise);
+      }`;
+    const ado = make(jsPsych, {
+      model,
+      designs: { x: [-1, 0, 1, 2], side: ["left", "right"] },
+      responses: { min: -9, max: 9 },
+      stop: { trials: 9, sd: { "a.1": 0.05, "a.2": 0.05 }, min_trials: 2 },
+    });
+    if (prior) ado.draws = () => prior;
+    simulatedStudy(jsPsych, ado, 6);
+    const main = [...document.querySelectorAll("simulated-study")].at(-1).shadowRoot.lastChild;
+    while (!ends.test(main.innerText)) await new Promise((resolve) => setTimeout(resolve, 50));
+    return main;
+  };
+
+  // Each of these six takes part once. The third one cannot answer: 9 is outside the limits.
+  const right = await study("a[1] + a[2] * x", /^5 participants/m, {
+    "a.1": [-1, -0.6, -0.2, 0.2, 0.6, 1],
+    "a.2": [0.5, -1.5, 9, 1, -0.5, 1.5],
+    noise: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1],
+  });
+  says(right.innerText, /ended early, the first after \d trials\. 1 more could not answer\./);
+  says(right.innerText, /^Yes: the chains agree/m);
+  const [trials, ...rows] = [...right.querySelectorAll("main > table tr")].map((row) =>
+    row.innerText.split("\t"),
+  );
+  same(trials, ["Trials", "0", "3", "5", "7", "9"]);
+  // Before the first trial, the five are this far from the mean of the six, on average.
+  same(
+    rows.map(([name, before]) => `${name}: ${before}`),
+    ["a.1: 0.68", "a.2: 1.47"],
+  );
+  if (!rows.every((row) => +row.at(-1) < 0.1)) throw new Error(rows.join("; "));
+  const estimated = [...right.querySelectorAll("figure:has(svg)")]; // without `noise`, a constant
+  same(estimated.length, 2);
+  for (const figure of estimated) {
+    const points = [...figure.querySelectorAll("circle")];
+    same(points.length, 5);
+    for (const point of points) {
+      const [x, y] = ["cx", "cy"].map((name) => parseFloat(point.getAttribute(name)));
+      if (!(Math.abs(x + y - 100) < 10)) throw new Error("not on the diagonal");
+    }
+  }
+
+  const ambiguous = await study("a[1] + abs(a[2]) * x", /^6 participants/m);
+  says(ambiguous.innerText, /^Not always\. In [1-6] of 6 sessions the chains disagree/m);
+  const [, stuck] = /In (\d) of 6/.exec(ambiguous.innerText);
+  same(ambiguous.querySelectorAll(".stuck").length, 2 * stuck);
+
+  await study("a[1] + b * x", /cannot continue\.\n[^]*"b" not in scope/);
+  const nobody = { "a.1": [6, 7, 8], "a.2": [6, 7, 8] };
+  await study("a[1] + a[2] * x", /cannot continue\.\n[^]*needs a value within/, nobody);
+}
+
+/** demos/simulated_study.js: what the page says about three sessions. */
+export async function report_of_simulated_study() {
+  const { report } = await import(`${origin}/demos/simulated_study.js`);
+  const session = (a, b, ...chosen) => {
+    const truth = { b, a, c: 10 ** -b };
+    const estimate = (off) => ({
+      b: { mean: truth.b - off },
+      a: { mean: truth.a * off },
+      c: { mean: truth.c * off },
+    });
+    const trials = chosen.map((x) => ({ design: { x, flag: x > 9, side: "left", fixed: 5 } }));
+    return { truth, trials, estimates: [1, 1.5, 1.25, 1, 1].map(estimate) };
+  };
+  const study = {
+    config: {
+      designs: { x: [1, 10, 100, 1000.25], flag: [false, true], side: ["left", "right"], fixed: 5 },
+      stop: { trials: 4 },
+      sampler: { chains: 2 },
+    },
+    prior: { b: [-1, 0, 1], a: [1, 2, 3], c: [10, 100, 1000] },
+    names: ["b", "a", "c"],
+    participants: 3,
+    sessions: [
+      session(3, -2, 100, 100, 100, 10),
+      session(1, -1, 1, 1, 1, 1000.25),
+      session(2, -3, 10, 10, 10, 10),
+    ],
+    errors: [],
+  };
+  const main = document.body.appendChild(document.createElement("main"));
+  const show = (changes) => {
+    main.innerHTML = report({ ...study, ...changes });
+    return main.innerText;
+  };
+  const change = (config) => show({ config: { ...study.config, ...config } });
+  const fields = (figure) =>
+    [...figure.querySelectorAll("tr")].map(({ children: [value, ...cells] }) => [
+      value.innerText,
+      ...cells.map((cell) => +(cell.style.opacity ** 2).toFixed(2)),
+    ]);
+  const points = (figure) =>
+    [...figure.querySelectorAll("circle")].map((circle) =>
+      ["cx", "cy"].map((name) => Math.round(parseFloat(circle.getAttribute(name)))),
+    );
+  const estimates = () =>
+    [...main.querySelectorAll("main > table tr")].map((row) => row.innerText.split("\t"));
+
+  // The participants stand in the order of `a`, which says most about which places in the list their values have.
+  says(show(), /^3 participants\. Their [^.]*\.$/m);
+  const [x, flag, b, a, c, ...others] = main.querySelectorAll("figure");
+  same(others.length, 0); // `side` is a text, and `fixed` always the same
+  same(fields(x), [
+    ["1000.25", 0.25, 0, 0],
+    ["100", 0, 0, 0.75],
+    ["10", 0, 1, 0.25],
+    ["1", 0.75, 0, 0],
+  ]);
+  says(x.innerText, /^x: 1 to 1000\.25 in 98% [^]* true a from 1 to 3$/);
+  // Here, `a` and `b` say equally much, so it is the first of them.
+  says(flag.innerText, /true b from -3 to -1$/);
+  same(fields(flag), [
+    ["1", 1, 1, 0.25],
+    ["0", 0, 0, 0.75],
+  ]);
+  same(estimates(), [
+    ["Trials", "0", "1", "2", "3", "4"],
+    ["b", "1", "1.5", "1.25", "1", "1"],
+    ["a", "0%", "50%", "25%", "0%", "0%"],
+    ["c", "0%", "50%", "25%", "0%", "0%"],
+  ]);
+  same(points(b).join(" "), "67,67 100,33 33,100");
+  same(points(a).join(" "), "100,0 0,100 50,50");
+  same(points(c).join(" "), "50,50 0,100 100,0");
+  const isLogarithmic = (figure) => figure.innerText.includes("(logarithmic axes)");
+  same([a, b, c].map(isLogarithmic), [false, false, true]);
+
+  // Neighbors share a row if there are many values.
+  const many = [...Array.from({ length: 58 }, (_, i) => i + 1), 59.25, 100, 1000.25];
+  change({ designs: { x: many }, stop: { trials: 1 } });
+  const rows = fields(main.querySelector("figure"));
+  same(rows.length, 21);
+  same(rows[0], ["59.25 to 1000.25", 0, 0.75, 0.25]);
+  same(rows[1], ["56 to 58", 0, 0, 0]);
+  same(rows[17], ["8 to 10", 1, 0.25, 0]);
+  same(rows[20], ["1", 0, 0, 0.75]);
+  same(estimates()[0], ["Trials", "0", "1"]);
+
+  says(change({ sampler: { chains: 1 } }), /^Nobody can tell/m);
+  says(change({ strategy: "random" }), /picked at random/);
+  says(change({ stop: { trials: 4, sd: { a: 0.1 } } }), /None of them ended early\./);
+  const [one, two, three] = study.sessions;
+  one.trials.push({ design: { x: 1 } });
+  three.trials.pop();
+  says(change({ stop: { trials: 5 } }), /2 of them ended early, the first after 3 trials\./);
+  says(show({ participants: 10, start: performance.now() - 3000 }), /^3 of 10 so far, about 10 s/m);
+  two.trials[2].error = "x <b> 1";
+  three.stuck = true;
+  says(show(), /^Not always\. In 1 of 3 sessions the chains disagree/m);
+  says(main.innerText, /^1 of 12 fits failed, .* The first one, after {"x":1,.*}: x <b> 1$/m);
+  const orange = [...main.querySelectorAll("circle")].map((circle) => circle.matches(".stuck"));
+  same(orange, [false, false, true, false, false, true, false, false, true]);
 }

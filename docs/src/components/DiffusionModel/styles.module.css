@@ -1,0 +1,107 @@
+.figure {
+  --correct: var(--ifm-color-primary);
+  --wrong: var(--jspsych-orange-dark);
+  break-inside: avoid;
+  margin: 1.5rem 0 2.5rem;
+  overflow: hidden;
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: 16px;
+}
+
+[data-theme="dark"] .figure {
+  --correct: var(--ifm-color-primary-darkest);
+  --wrong: var(--jspsych-orange-bright);
+}
+
+.figure figcaption {
+  padding: 1rem 1.25rem 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.figure b {
+  color: var(--ifm-heading-color);
+  font-weight: 600;
+}
+
+.figure svg {
+  display: block;
+  overflow: visible; /* in a narrow window, "nondecision" begins in the margin */
+  width: 100%;
+  padding: 0 1.25rem 0.75rem;
+  fill: var(--ifm-color-content-secondary);
+  font-size: 13px;
+}
+
+.figure path {
+  forced-color-adjust: none;
+}
+
+.figure path.correct {
+  fill: var(--correct);
+  fill-opacity: 0.22;
+}
+
+.figure path.wrong {
+  fill: var(--wrong);
+  fill-opacity: 0.3;
+}
+
+.figure polyline {
+  forced-color-adjust: none;
+  fill: none;
+  stroke: var(--correct);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+  stroke-opacity: 0.8;
+}
+
+.figure polyline.wrong {
+  stroke: var(--wrong);
+}
+
+.boundary {
+  stroke: var(--ifm-heading-color);
+  stroke-width: 2;
+}
+
+.wait {
+  stroke: var(--ifm-color-content-secondary);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 4;
+}
+
+.figure .name {
+  fill: var(--ifm-heading-color);
+  font-weight: 600;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem 1.5rem;
+  padding: 1rem 1.25rem;
+  background-color: var(--ifm-background-surface-color);
+  border-top: 1px solid var(--ifm-color-emphasis-200);
+  font-size: 0.9rem;
+}
+
+.controls input {
+  display: block;
+  width: 100%;
+  margin: 0.2rem 0 0;
+  accent-color: var(--ifm-color-primary);
+}
+
+.controls p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+@media (max-width: 500px) {
+  .figure svg {
+    padding-inline: 0.5rem;
+    font-size: 17px;
+  }
+}

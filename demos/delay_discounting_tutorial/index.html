@@ -7,42 +7,44 @@
 <link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
 
 <script type="module">
-  // In your own page, import from https://unpkg.com/jspsych-ado@0.4.0/src/index.js
+  // In your own page, import from https://unpkg.com/jspsych-ado@0.5.0/src/index.js
   import { createADO, models } from "../../src/index.js";
 
   const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
 
+  // For each trial, ADO picks one of the most informative of these designs.
   const ado = createADO(jsPsych, {
     model: models.hyperbolic, // or your own: see ../risky_choice/
     designs: {
-      t_ss: 0,
-      t_ll: [2, 4, 8, 12, 26, 52, 104], // weeks
-      r_ss: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75],
-      r_ll: 80,
+      t_ss: 0, // days until the smaller amount (0 is now)
+      t_ll: [2, 7, 14, 30, 90, 180, 365], // days until the larger amount
+      r_ss: { min: 5, max: 75, step: 5 }, // smaller amount: 5, 10, ..., 75
+      r_ll: 80, // larger amount
     },
-    stop: { trials: 6 },
+    stop: { trials: 6 }, // for a study, plan about 40
   });
 
   const instructions = {
     type: jsPsychHtmlButtonResponse,
-    stimulus: `<p>This tutorial shows the smallest adaptive experiment.</p>
-      <p>Each trial is an ordinary jsPsych button trial. <code>ado.design</code> is the design to show,
-      and <code>ado.update()</code> records the response.</p>`,
+    stimulus: `<p>In each trial, choose between money now and more money later.</p>
+      <p>There are no right or wrong answers.</p>`,
     choices: ["Start"],
   };
 
+  // ado.design is what to show now.
+  // ado.update() learns from the response and picks the next design.
   const choice = {
-    timeline: [
-      {
-        type: jsPsychHtmlButtonResponse,
-        stimulus: () =>
-          `$${ado.design.r_ss} now, or $${ado.design.r_ll} in ${ado.design.t_ll} weeks?`,
-        choices: ["Sooner", "Later"],
-        on_finish: (data) => ado.update(data.response),
-      },
-    ],
+    type: jsPsychHtmlButtonResponse,
+    stimulus: () => `$${ado.design.r_ss} now, or $${ado.design.r_ll} in ${ado.design.t_ll} days?`,
+    choices: ["Now", "Later"], // the response is 0 or 1, and this model takes 1 as "later"
+    on_finish: (data) => ado.update(data.response),
+  };
+
+  const adaptive_trials = {
+    timeline: [choice],
     loop_function: () => !ado.done,
   };
 
-  jsPsych.run([instructions, ado.preload(), choice]);
+  // ado.preload() waits until the model is ready.
+  jsPsych.run([instructions, ado.preload(), adaptive_trials]);
 </script>
