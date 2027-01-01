@@ -26,10 +26,15 @@
   });
 
   // For you, not for participants: open this page with ?dots=1 at the end of its address to see
-  // what each answer teaches the model.
+  // what each answer teaches the model, or with ?simulate=1 to see how 40 simulated participants
+  // do in this study.
   if (jsPsych.data.getURLVariable("dots")) {
     const view = await import("../posterior_dots.js"); // for your own page, see README.md
     view.posteriorDots(ado);
+  }
+  if (jsPsych.data.getURLVariable("simulate")) {
+    const study = await import("../simulated_study.js"); // for your own page, see README.md
+    await study.simulatedStudy(jsPsych, ado);
   }
 
   const instructions = {

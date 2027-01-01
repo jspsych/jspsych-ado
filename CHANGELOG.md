@@ -16,6 +16,10 @@ While the package is pre-1.0, minor versions may include breaking changes.
 - `demos/posterior_dots.js` shows them below a running experiment, as piles of dots that move with each answer
   ([example](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/?dots=1)). The README says how to turn it on in
   an experiment of your own while you test it.
+- `demos/simulated_study.js` shows before a study which designs its priors need: 40 simulated participants take part, with
+  parameters from the whole range of the priors, and the page reports which designs are chosen for whom, how far the
+  estimates are off after more and more trials, and whether the sampler works
+  ([example](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/?simulate=1)). The README says how to use it.
 - Fixed: if a parameter was far from 1, such as a rate of 0.04, one of Stan's two chains could get stuck far from the
   right value and stay there for the rest of the session. With the diffusion decision model and a design variable with
   values up to 100, one parameter was then estimated 19 to 169 times too large, in 15 of 120 simulated sessions. Now all

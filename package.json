@@ -24,12 +24,14 @@
   "exports": {
     ".": "./src/index.js",
     "./demos/posterior_dots.js": "./demos/posterior_dots.js",
+    "./demos/simulated_study.js": "./demos/simulated_study.js",
     "./package.json": "./package.json"
   },
   "files": [
     "src",
     "core/stanli",
     "demos/posterior_dots.js",
+    "demos/simulated_study.js",
     "CHANGELOG.md"
   ],
   "scripts": {
