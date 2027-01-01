@@ -107,6 +107,7 @@ const config: Config = defineJspsychConfig({
     },
   },
   extraConfig: {
+    trailingSlash: true,
     stylesheets: [`${baseUrl}katex/katex.min.css`],
     // What the repository already says is not written again: in the pages, %VERSION% is the version of the package,
     // %QUICK_START% the example of the README, which the tests run, %CHANGES% what is new in 0.4, and %FILE path% a file.
