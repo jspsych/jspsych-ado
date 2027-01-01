@@ -10,9 +10,12 @@
   font-size: 0.9rem;
   cursor: pointer;
 }
-.card:hover {
-  border-color: #4f46e5;
-  box-shadow: 0 6px 20px -6px rgb(0 0 0 / 0.22);
+/* Not after a tap, or the card would look chosen at the next question. */
+@media (hover: hover) {
+  .card:hover {
+    border-color: #4f46e5;
+    box-shadow: 0 6px 20px -6px rgb(0 0 0 / 0.22);
+  }
 }
 .card b {
   display: block;

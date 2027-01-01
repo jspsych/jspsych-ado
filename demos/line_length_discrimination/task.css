@@ -12,8 +12,11 @@
   font-weight: bold;
   cursor: pointer;
 }
-.line:hover {
-  border-color: #4f46e5;
+/* Not after a tap, or the line would look chosen at the next question. */
+@media (hover: hover) {
+  .line:hover {
+    border-color: #4f46e5;
+  }
 }
 .line span {
   height: 12px;
