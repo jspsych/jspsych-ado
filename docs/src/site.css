@@ -111,3 +111,8 @@ main :is(p, li, td, dd) a:is([class=""], :not([class])):hover {
 :focus-visible {
   outline-color: var(--jspsych-orange-ink);
 }
+
+/* The theme's page for a wrong address offers the search, which this site does not have yet. */
+main[class*="notFound"] button {
+  display: none;
+}

@@ -210,9 +210,12 @@
   line-height: 1.25;
 }
 
-.answer:hover {
-  border-color: var(--ifm-color-primary);
-  transform: translateY(-1px);
+/* Not after a tap, or the button would look chosen at the next question. */
+@media (hover: hover) {
+  .answer:hover {
+    border-color: var(--ifm-color-primary);
+    transform: translateY(-1px);
+  }
 }
 
 .wait {
