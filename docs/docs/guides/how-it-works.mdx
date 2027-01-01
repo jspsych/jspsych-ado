@@ -162,7 +162,7 @@ half of what was possible. With 0.1 nats, like the question with $20 in the seco
 During a session, the ratings fall, because there is less left to learn, but not from every trial to the next.
 
 <details>
-<summary>If the response is a measurement, such as a reaction time</summary>
+<summary>If the response is a measurement, such as a response time</summary>
 
 Then the sum over $$y$$ runs over small steps. The range that you give as [`responses`](/reference/create-ado#responses)
 is divided into 100 `steps`, and the probability of a step is the probability density in its middle, times its width.
@@ -220,16 +220,16 @@ the papers ask the best question, $$d^*$$, while jspsych-ado asks one of the bes
 
 ## The symbols in your code
 
-| Symbol                  | Meaning                                        | Where you find it                            |
-| ----------------------- | ---------------------------------------------- | -------------------------------------------- |
-| $$\theta$$              | The parameters                                 | `parameters` in Stan, such as `k` and `tau`  |
-| $$p_0(\theta)$$         | The prior                                      | `k ~ lognormal(-4, 2)` in the `model` block  |
-| $$p_t(\theta)$$         | The posterior: what you know after trial $$t$$ | `ado.estimate()`, `post_mean_k`, `post_sd_k` |
-| $$d$$                   | A design: one possible question                | `designs`, `ado.design`                      |
-| $$y$$                   | A response                                     | `y` in Stan, `responses`, `ado_response`     |
-| $$p(y \mid \theta, d)$$ | The likelihood                                 | `log_lik[n]` is its logarithm                |
-| $$S$$                   | How many sets of parameter values Stan draws   | `sampler`: `chains` × `samples`              |
-| $$I(d)$$                | The rating: the mutual information, in nats    | `ado_information`                            |
+| Symbol                  | Meaning                                        | Where you find it                              |
+| ----------------------- | ---------------------------------------------- | ---------------------------------------------- |
+| $$\theta$$              | The parameters                                 | `parameters` in Stan, such as `k` and `tau`    |
+| $$p_0(\theta)$$         | The prior                                      | `k ~ lognormal(-4, 2)` in the `model` block    |
+| $$p_t(\theta)$$         | The posterior: what you know after trial $$t$$ | `ado.draws()`, `ado.estimate()`, `post_mean_k` |
+| $$d$$                   | A design: one possible question                | `designs`, `ado.design`                        |
+| $$y$$                   | A response                                     | `y` in Stan, `responses`, `ado_response`       |
+| $$p(y \mid \theta, d)$$ | The likelihood                                 | `log_lik[n]` is its logarithm                  |
+| $$S$$                   | How many sets of parameter values Stan draws   | `sampler`: `chains` × `samples`                |
+| $$I(d)$$                | The rating: the mutual information, in nats    | `ado_information`                              |
 
 ## Everything runs in the browser
 
@@ -263,7 +263,7 @@ distribution. For `hyperbolic`, the R package hBayesDM has
 
 **It helps most when time is short.** In the [simulation on the first page](/#precision), the estimates were as precise
 after 14 adaptive questions as after 40 random ones. To see how many you need,
-[let simulated participants take part](/guides/recipes#try-the-study-before-anybody-takes-part). If you can ask each
+[let simulated participants take part](/guides/recipes#find-the-right-designs-for-your-priors). If you can ask each
 participant hundreds of questions, a good fixed list may be precise enough, too.
 
 **Say in your paper how the questions were chosen.** With the default settings, you can write:

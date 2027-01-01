@@ -9,7 +9,7 @@ import styles from "./styles.module.css";
 
 const QUESTIONS = 10;
 // The prior of the model: log k is normal around -4.
-const START = { phase: "start", belief: { mean: -4, sd: 2 }, answers: [] } as State;
+const START = { phase: "start", belief: [-6.56, -4, -1.44], answers: [] } as State;
 
 type State = {
   phase: "start" | "loading" | "running" | "done" | "failed";
@@ -61,9 +61,13 @@ export default function LiveExperiment(): React.ReactElement {
     const show = () => {
       if (experiment.current !== jsPsych) return;
       const last = ado.done ? null : ado.design;
+      const draws = ado.draws()!.log_k.sort();
+      const tenth = draws.length / 10;
       setState({
         phase: ado.done ? "done" : "running",
-        belief: ado.estimate()?.log_k ?? START.belief,
+        belief: ado.trial_count
+          ? [draws.at(tenth)!, ado.estimate()!.log_k.mean, draws.at(-tenth)!]
+          : START.belief,
         answers: ado.history.map(({ design, response }) => ({
           days: design.t_ll,
           now: design.r_ss,
@@ -92,7 +96,7 @@ export default function LiveExperiment(): React.ReactElement {
     if (ado.stop_reason === "error") setState({ ...START, phase: "failed" });
   }
 
-  const range = [1.96, -1.96].map((z) => Math.round(worth(belief.mean + z * belief.sd, 30)));
+  const [most, value, least] = belief.map((log_k) => worth(log_k, 30));
   return (
     <figure className={styles.panel} data-phase={phase}>
       <figcaption>
@@ -104,7 +108,7 @@ export default function LiveExperiment(): React.ReactElement {
       </figcaption>
       <ValueChart belief={belief} answers={answers} next={next} />
       <ul className={styles.legend}>
-        <li className={styles.keyValue}>your value, with a 95% range</li>
+        <li className={styles.keyValue}>your value, with an 80% range</li>
         <li className={styles.keyWaited}>you waited</li>
         <li className={styles.keyTook}>you did not</li>
       </ul>
@@ -123,8 +127,8 @@ export default function LiveExperiment(): React.ReactElement {
         {phase === "done" && (
           <div className={styles.result}>
             <p>
-              To you, $80 in a month is worth about <b>${Math.round(worth(belief.mean, 30))}</b>{" "}
-              today, probably between ${range[0]} and ${range[1]}.
+              To you, $80 in a month is worth about <b>${Math.round(value)}</b> today, probably
+              between ${Math.floor(least)} and ${Math.ceil(most)}.
             </p>
             <button type="button" onClick={start}>
               Start again

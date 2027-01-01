@@ -85,6 +85,25 @@ test("which designs are shown", async () => {
   assert.notDeepEqual(await shown([0.1, 0, 4], { strategy: "random", seed: 2 }), random);
 });
 
+test("a range of designs is a list of round numbers", () => {
+  for (const [min, max, step, ...values] of [
+    [1, 10, 3, 1, 4, 7, 10],
+    [1, 12, 3, 1, 4, 7, 10],
+    [0.1, 0.3, 0.2, 0.1, 0.3],
+    [-0.3, 0.3, 0.1, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3],
+    [-5, -4, 0.5, -5, -4.5, -4],
+    [-0.45, 0.45, 0.15, -0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45],
+    [0, 1e13, 5e12, 0, 5e12, 1e13],
+    [1000000.1, 1000000.3, 0.1, 1000000.1, 1000000.2, 1000000.3],
+    [1e-12, 3e-12, 1e-12, 1e-12, 2e-12, 3e-12],
+    [-Math.PI, Math.PI, Math.PI, -Math.PI, 0, Math.PI], // 3.14159265359 is more, and a model may refuse it
+    [1, 11 / 6, 5 / 6, 1, 11 / 6], // 1 + 5 / 6 is more
+  ]) {
+    const config = { model: "", designs: { x: { min, max, step }, z: 1 }, stop: { trials: 1 } };
+    assert.deepEqual(createADO(jsPsych(), config).toJSON().config.designs, { x: values, z: 1 });
+  }
+});
+
 test("the information of a design that was picked at random is its own", async () => {
   const { history } = await finished({ strategy: "random" });
   for (const { design, information } of history)
@@ -171,6 +190,26 @@ test("what is saved with a trial", async () => {
   assert.deepEqual(rows[1], expected, "saved with an earlier trial");
 });
 
+test("draws() are those behind estimate()", async () => {
+  // The answer 0 is impossible, so the fit after it fails.
+  const block = "for (n in 1:N) log_lik[n] = y[n] ? log_inv_logit(a) : negative_infinity();";
+  const model = program({ block, after: "real c = a + b;" });
+  const ado = createADO(jsPsych(), { model, designs: { x: 1 }, stop: { trials: 3 }, seed: 1 });
+  assert.equal(ado.draws(), null);
+  await ado.ready();
+  assert.equal(ado.draws().a.length, 1000); // from the priors
+  await ado.update(1);
+  ado.draws().a.fill(0); // a copy
+  const draws = ado.draws();
+  for (const [name, x] of Object.entries(draws))
+    assert.deepEqual(summarize([x.subarray(0, 500), x.subarray(500)]), ado.estimate()[name]);
+  const same = (c, i) => Math.abs(c - draws.a[i] - draws.b[i]) < 1e-9;
+  assert.ok(draws.c.every(same), "another draw at the same position");
+  await ado.update(0);
+  assert.deepEqual(ado.draws(), draws);
+  warnings.length = 0;
+});
+
 test("every chain counts, but the first fit is the same for everybody", async () => {
   const run = (options) => finished({ designs: { x: 4 }, stop: { trials: 2 }, ...options });
   const [{ history }, ...others] = await Promise.all([
@@ -227,8 +266,17 @@ test("answers that the model hardly expected still count", async () => {
   const same = { model: program(number("normal_lpdf(y[n] | a, exp(b))")), responses: RANGE };
   // Always 1: this makes b > 1.5 likely, for which the model fails at a design that is never shown. The console says so.
   const always = { model: program({ block: each("x[n] == 0 && b > 1.5 ? log(-b) : b * x[n]") }) };
+  // No chain can begin at one of its candidates: they are impossible, or the density has no gradient there.
+  const surprise = (logit) => ({
+    model: program({
+      priors: "a ~ normal(5, 0.1); b ~ std_normal();",
+      block: each(`a > -1 ? ${logit} : b * x[n]`),
+    }),
+  });
   for (const [options, response, warning] of [
     [same, 0.09, /^$/],
+    [surprise("negative_infinity()"), 1, /^$/],
+    [surprise("lmultiply(0 * a, 0 * a)"), 1, /^$/],
     [always, 1, /log_lik is not a number for some .* Stan says: .* parameter is -?nan/], // -nan on Intel and AMD
   ]) {
     const ado = await start(options);
@@ -236,6 +284,64 @@ test("answers that the model hardly expected still count", async () => {
     while (!ado.done) await ado.update(response);
     assert.deepEqual(new Set(ado.history.map((trial) => trial.error)), new Set([undefined]));
     assert.match(warnings.splice(0).join(), warning);
+  }
+});
+
+/** What a session finds out about a parameter: the chains must agree, so all of them began at a good value. */
+async function found(name, options, respond) {
+  const ado = await start(options);
+  while (!ado.done) await ado.update(respond(ado.design));
+  const { mean, rhat } = ado.estimate()[name];
+  assert.ok(rhat < 1.1, `${name} = ${mean}, R-hat ${rhat}`);
+  return mean;
+}
+
+// Stan's own starts for `k` are around 1. From there, one of the two chains never found a value of about 0.04.
+test("a parameter that is far from 1", async () => {
+  const demo = new URL("../demos/random_dot_motion/index.html", import.meta.url);
+  const [, model] = readFileSync(demo, "utf8").match(/const model = `([^`]+)`/);
+  const options = {
+    model: model.replace("log(8)", "log(0.04)"), // the coherence is in percent here
+    designs: { coherence: 100 },
+    responses: { min: -5, max: 5, steps: 250 },
+    stop: { trials: 2 },
+    seed: 37,
+  };
+  const seconds = [0.57, 0.46];
+  const k = await found("k", options, () => seconds.shift());
+  assert.ok(k < 0.2, `k = ${k}`);
+});
+
+// Several values of `a` nearly explain the answers: only the most probable of a chain's starts leads to the right one.
+test("a likelihood with many peaks", async () => {
+  const options = {
+    model: program({
+      ...number("normal_lpdf(y[n] | sin(4 * a * x[n]), 0.3)"),
+      priors: "a ~ std_normal(); b ~ normal(100, 1);", // so that the order of the parameters counts
+    }),
+    designs: { x: [0.6, 1.4] },
+    responses: RANGE,
+    stop: { trials: 6 },
+    seed: 3,
+  };
+  const a = await found("a", options, ({ x }) => Math.sin(4 * -0.8 * x));
+  assert.ok(Math.abs(a + 0.8) < 0.1, `a = ${a}`);
+});
+
+// Nearly all values that this prior allows are far away, where the answers do not say in which direction to go.
+test("a prior that is nearly flat", async () => {
+  const options = {
+    model: program({
+      ...number("normal_lpdf(y[n] | inv_logit(4 * (x[n] - a)), 0.1)"),
+      priors: "a ~ normal(0, 1000); b ~ std_normal();",
+    }),
+    designs: { x: [-3, -2, -1, 0, 1, 2, 3] },
+    responses: RANGE,
+  };
+  // Without a start near 0, one chain gets lost with the first seed, and the other one with the second.
+  for (const seed of [9, 21]) {
+    const a = await found("a", { ...options, stop: { trials: 4 }, seed }, ({ x }) => x > 0.5);
+    assert.ok(Math.abs(a) < 3, `a = ${a}`);
   }
 });
 
@@ -696,6 +802,7 @@ refused(
 );
 
 test("refused: mistakes in the options", async () => {
+  const HUGE = { min: 0, max: 5000, step: 1 };
   assert.throws(() => createADO({ model: "" }), /must be what initJsPsych\(\) returned/);
   assert.throws(
     () => createADO({ version: () => "8.3.0" }, {}),
@@ -727,8 +834,28 @@ test("refused: mistakes in the options", async () => {
     [{ designs: [{ x: 5 }, { X: 5 }] }, /no number for x, but undefined, in .* \{"X":5\}/],
     [{ designs: { x: [Math.log(0), 1] } }, /no number for x, but -Infinity/],
     [{ designs: { x: [1, 2], y: [0, 1] } }, /the library sets y; remove yours/],
+    [{ designs: { x: { from: 1, to: 9, by: 2 } } }, /no option designs\.x\.from; use min/],
+    [{ designs: { x: { min: 1, max: 9 } } }, /`designs\.x` needs .* a step that gives 2 to 100000/],
+    [{ designs: { x: { min: 9, max: 1, step: -2 } } }, /a larger max/],
+    [{ designs: { x: { min: 1, max: 9, step: 20 } } }, /a step that gives 2/],
+    [{ designs: { x: { min: 0, max: 1e6, step: 1 } } }, /to 100000 values/],
+    [{ designs: { x: { min: "1", max: "9", step: "2" } } }, /needs finite numbers/],
+    [{ designs: { x: HUGE, z: HUGE } }, /cannot compare 25010001 designs with 2 /],
+    [{ designs: { x: HUGE }, responses: { ...RANGE, steps: 200 } }, /5001 designs with 200 /],
+    [{ designs: [{ x: 1 }, { x: 2 }], sampler: { samples: 1e8 } }, /2 designs with 2 /],
     [{ data: { x: 3 } }, /x is in `data` and in `designs`/],
     [{ data: { y: [0, 1] } }, /the library sets y; remove yours/],
   ])
     assert.match(String(await verdict({}, options)), message);
+});
+
+// Its starts are then too long. They would break the engine for all later tests, so this one is the last.
+test("a program that has fewer parameters after some answers", async () => {
+  const model = program({
+    data: "int answered;",
+    parameters: "vector[answered > 5 ? 0 : 5] z;",
+    priors: `${PRIORS} z ~ std_normal();`,
+  });
+  const { history } = await finished({ model });
+  assert.ok(history.every((trial) => !trial.error));
 });

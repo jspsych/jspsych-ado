@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import styles from "./styles.module.css";
 
-/** What the model knows about log k, the discount rate. */
-export type Belief = { mean: number; sd: number };
+/** What the model knows about log k, the discount rate: the estimate between the two ends of its 80% range. */
+export type Belief = number[];
 export type Question = { days: number; now: number };
 export type Answer = Question & { waited: boolean };
 
@@ -35,8 +35,8 @@ const line = (log_k: number) =>
   DAYS.map((days) => `${x(days).toFixed(2)} ${y(worth(log_k, days)).toFixed(2)}`);
 
 /** Glides from the last belief to the new one. */
-function useGlide({ mean, sd }: Belief): Belief {
-  const [shown, setShown] = useState({ mean, sd });
+function useGlide(belief: Belief): Belief {
+  const [shown, setShown] = useState(belief);
   const last = useRef(shown);
   useEffect(() => {
     const from = last.current;
@@ -45,15 +45,12 @@ function useGlide({ mean, sd }: Belief): Belief {
     let frame = requestAnimationFrame(function step(now) {
       const part = Math.min(1, Math.max(0, now - started) / time);
       const eased = 1 - (1 - part) ** 3;
-      last.current = {
-        mean: from.mean + (mean - from.mean) * eased,
-        sd: from.sd + (sd - from.sd) * eased,
-      };
+      last.current = belief.map((log_k, i) => from[i] + (log_k - from[i]) * eased);
       setShown(last.current);
       if (part < 1) frame = requestAnimationFrame(step);
     });
     return () => cancelAnimationFrame(frame);
-  }, [mean, sd]);
+  }, belief);
   return shown;
 }
 
@@ -67,10 +64,10 @@ export default function ValueChart({
   answers: Answer[];
   next?: Question;
 }): React.ReactElement {
-  const { mean, sd } = useGlide(belief);
-  const band = [...line(mean - 1.96 * sd), ...line(mean + 1.96 * sd).reverse()];
-  const today = (log_k: number) => `$${Math.round(worth(log_k, 30))}`;
-  const label = `The estimated value today of $80, by delay. In a month, it is worth about ${today(belief.mean)} today, with a 95% range from ${today(belief.mean + 1.96 * belief.sd)} to ${today(belief.mean - 1.96 * belief.sd)}.`;
+  const [low, mean, high] = useGlide(belief);
+  const band = [...line(low), ...line(high).reverse()];
+  const [most, value, least] = belief.map((log_k) => worth(log_k, 30));
+  const label = `The estimated value today of $80, by delay. In a month, it is worth about $${Math.round(value)} today, with an 80% range from $${Math.floor(least)} to $${Math.ceil(most)}.`;
   return (
     <svg className={styles.chart} viewBox="0 0 444 220" role="img" aria-label={label}>
       {[0, 40, 80].map((dollars) => (

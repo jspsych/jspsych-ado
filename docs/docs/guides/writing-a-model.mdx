@@ -41,14 +41,17 @@ data {
   int<lower=0> N;                    // number of trials
   vector[N] sure;                    // sure amount
   vector[N] amount;                  // amount in the lottery
-  vector[N] chance;                  // chance of winning (middle of a range)
-  vector[N] ambiguity;               // width of the range, 0 if it is known
+  vector[N] chance;                  // chance to win it (middle of a range)
+  vector[N] ambiguity;               // width of the range, 0 if there is none
   array[N] int<lower=0, upper=1> y;  // 1 = chose the lottery
 }
 ```
 
-There is one line for each design variable, under the name that you will use in `designs`. `N` and `y` always have these
-names. `N` must be allowed to be 0, because the first question is chosen before there are any trials.
+There is one line for each design variable, under the name that you will use in `designs`. A `vector[N]` is a list of `N`
+numbers, one for each trial, and an `array[N] int` is the same for whole numbers. Limits stand in `<...>`.
+
+`N` and `y` always have these names. `N` must be allowed to be 0, because the first question is chosen before there are
+any trials.
 
 </li>
 <li>
@@ -58,7 +61,7 @@ names. `N` must be allowed to be 0, because the first question is chosen before 
 ```stan
 parameters {
   real<lower=0> alpha;           // below 1: avoids risk, above 1: seeks it
-  real<lower=-1, upper=1> beta;  // 1: expects the worst, -1: the best
+  real<lower=-1, upper=1> beta;  // 1: expects the worst chance, -1: the best
   real<lower=0> gamma;           // consistency of the choices
 }
 ```
@@ -72,19 +75,24 @@ parameters {
 transformed parameters {
   vector[N] log_lik;  // log probability of each response
   for (n in 1:N) {
-    real lottery = (chance[n] - beta * ambiguity[n] / 2) * amount[n]^alpha;
-    log_lik[n] = bernoulli_logit_lpmf(y[n] |
-      gamma * (lottery - sure[n]^alpha));
+    real believed_chance = chance[n] - beta * ambiguity[n] / 2;
+    real value_lottery = believed_chance * amount[n]^alpha;
+    real value_sure = sure[n]^alpha;
+    real log_odds = gamma * (value_lottery - value_sure);
+    log_lik[n] = bernoulli_logit_lpmf(y[n] | log_odds);
   }
 }
 ```
 
-This is the heart of the model. `log_lik[n]` is the logarithm of the probability of the response in trial `n`, and it
-must have this name. jspsych-ado uses it twice: to learn from the trials so far, and to find out what each possible
-question would teach.
+This is the heart of the model, one step of the idea per line: the chance that the participant expects, what the lottery
+and the sure amount are worth to them, and how strongly they prefer the lottery.
 
-`bernoulli_logit_lpmf()` takes the log odds of `y = 1`, which can be any number. If your formula gives a probability,
-use `bernoulli_lpmf()`.
+The last two lines are a logistic regression. If both are worth the same, `log_odds` is 0, and both answers are equally
+likely. The higher it is, the more likely is the lottery, `y = 1`. If your formula gives a probability instead, use
+`bernoulli_lpmf()`.
+
+`log_lik[n]` is the logarithm of the probability of the response in trial `n`, and it must have this name. jspsych-ado
+uses it twice: to learn from the trials so far, and to find out what each possible question would teach.
 
 </li>
 <li>
@@ -102,9 +110,11 @@ model {
 
 Every parameter needs a prior, because the first question is chosen from the priors alone. The two numbers of
 `normal(0.7, 0.4)` are the mean and the standard deviation. `lognormal(0, 1)` is for parameters above 0, and its numbers
-are those of the logarithm: it expects 95% of all participants to have a `gamma` between 0.14 and 7. For good priors,
-think of the most extreme participants that you expect, and make sure that they are possible but not likely. The last
-line adds the responses.
+are those of the logarithm: it expects 95% of all participants to have a `gamma` between 0.14 and 7. For values around
+8, write `lognormal(log(8), 1)`. The second number says how different people are: with 1, 95% are within a factor of 7
+of the middle. For a factor of 4, write `log(4) / 2`. For good priors, think of the most extreme participants that you
+expect, and make sure that they are possible but not likely. The last line adds the log probability of the responses to
+`target`, Stan's running total.
 
 </li>
 </ol>
@@ -121,27 +131,35 @@ const model = `
   }
   ...`;
 
+const designs = [];
+for (const amount of [6, 8, 10, 13, 18, 25, 35, 50, 70, 100]) {
+  designs.push(
+    { sure: 5, amount: amount, chance: 0.25, ambiguity: 0, shown: "25%" },
+    { sure: 5, amount: amount, chance: 0.5, ambiguity: 0, shown: "50%" },
+    { sure: 5, amount: amount, chance: 0.75, ambiguity: 0, shown: "75%" },
+    { sure: 5, amount: amount, chance: 0.5, ambiguity: 0.5, shown: "25% to 75%" },
+    { sure: 5, amount: amount, chance: 0.5, ambiguity: 0.8, shown: "10% to 90%" },
+  );
+}
+
 const ado = createADO(jsPsych, {
-  model,
-  designs: [6, 8, 10, 13, 18, 25, 35, 50, 70, 100].flatMap((amount) => [
-    { sure: 5, amount, chance: 0.25, ambiguity: 0 },
-    { sure: 5, amount, chance: 0.5, ambiguity: 0 },
-    { sure: 5, amount, chance: 0.75, ambiguity: 0 },
-    { sure: 5, amount, chance: 0.5, ambiguity: 0.5 },
-    { sure: 5, amount, chance: 0.5, ambiguity: 0.8 },
-  ]),
+  model: model,
+  designs: designs,
   stop: { trials: 30 },
 });
-
-jsPsych.run([instructions, ado.preload(), choice]);
 ```
 
 Here `designs` is a list of designs rather than a list of values, because not every combination makes sense: a range of
-80 points around a chance of 25% would go below 0.
+80 points around a chance of 25% would go below 0. The names are those in the `data` block. Only `shown` is not: it is what
+the participant reads, and texts do not go to the model.
+
+The trials are written as in [Getting started](/getting-started).
 
 The browser starts to compile the program at `createADO()`, while the participant reads the instructions.
 `ado.preload()` waits until it is ready. If there is a mistake in the program, you will see Stan's message instead of
-the experiment.
+the experiment. Once it runs, look at [the range of each prior](/guides/recipes#see-what-each-answer-teaches-the-model),
+and let [simulated participants](/guides/recipes#find-the-right-designs-for-your-priors) show which designs they need
+and whether the estimates come out right.
 
 If you prefer a file of its own, save the program as `my_model.stan` next to your page and write
 `model: "my_model.stan"`. The page then has to come from a web server.
@@ -164,16 +182,20 @@ If you prefer a file of its own, save the program as `my_model.stan` next to you
 | One of two buttons or keys     | `[0, 1]`                | `array[N] int<lower=0, upper=1> y;` |
 | One of three buttons, a rating | `[0, 1, 2]`             | `array[N] int<lower=0, upper=2> y;` |
 | A count                        | `[0, 1, 2, 3, 4, 5]`    | `array[N] int<lower=0, upper=5> y;` |
+| A choice and its response time | `{ min: -5, max: 5 }`   | `vector[N] y;`                      |
 | A number, such as a duration   | `{ min: 0, max: 5000 }` | `vector[N] y;`                      |
 
 Buttons are numbered from 0, but Stan's `categorical_lpmf()` and `ordered_logistic_lpmf()` count from 1, so write
-`y[n] + 1` there. For keys, reaction times and clicks, see the recipes
-[Use the keyboard](/guides/recipes#use-the-keyboard), [Model reaction times](/guides/recipes#model-reaction-times) and
-[Use the position of a click](/guides/recipes#use-the-position-of-a-click).
+`y[n] + 1` there. For a number, use a density, for example `normal_lpdf(y[n] | expected, sigma)` as in
+[magnitude_estimation](/reference/models#magnitude_estimation). For keys, response times and clicks, see the recipes
+[Use the keyboard](/guides/recipes#use-the-keyboard), [Model response times](/guides/recipes#model-response-times) and
+[Use the position of a click](/guides/recipes#use-the-position-of-a-click). How a choice and its response time become
+one number is in [Choice and response time](/guides/response-times).
 
-A range is only used to compare the designs. A response outside it still counts, with a warning in the console. If the
-console warns before the first trial that the model expects responses outside the range, the range is too narrow, or one
-of its 100 `steps` is larger than the noise in your model.
+A range is used to compare the designs, and simulated participants answer within it. A real response outside it still
+counts, with a warning in the console. If the console warns before the first trial that the model expects responses
+outside the range, the range is too narrow, or one of its 100 `steps` is larger than the noise in your model. Then widen
+it (with normal noise, even beyond the ends of a slider), or use more steps, such as `{ min: -5, max: 5, steps: 250 }`.
 
 ## Models that learn
 
@@ -184,9 +206,20 @@ reinforcement learning, add this line to `data`:
 int<lower=0> answered;  // rows 1 to answered are the trials so far, in order
 ```
 
-Every other row is one possible next trial. So row `n` may use rows 1 to `min(n - 1, answered)`, and no others. What the
-participant learns from, such as a reward, must be a design variable. Trials without a response are left out, so row `n`
-is not always trial number `n`.
+Every other row is one possible next trial. So go through the rows in order, and learn only from the answered ones. In this
+example, the participant gets used to the amounts:
+
+```stan
+real usual = 20;  // the amount that the participant is used to
+for (n in 1:N) {
+  log_lik[n] = bernoulli_logit_lpmf(y[n] | gamma * (amount[n] - usual));
+  if (n <= answered)
+    usual += rate * (amount[n] - usual);
+}
+```
+
+What the participant learns from, such as a reward, must be a design variable. Trials without a response are left out, so
+row `n` is not always trial number `n`.
 
 If a model has hidden states, such as attentive and guessing, write their recursion by hand: `hmm_marginal()` is very
 slow here.
@@ -198,7 +231,8 @@ the `model` block agree, and that `log_lik[n]` does not depend on trials that it
 the formula is the one that you meant.
 
 - **Buttons in the wrong order.** The first button is 0, so with `choices: ["Yes", "No"]`, "yes" is `y = 0`. No message
-  tells you, and simulated participants do not show it either: answer a few trials yourself and look at `ado_response`.
+  tells you, and simulated participants do not show it either: answer a few trials yourself and
+  [look at `y`](/guides/recipes#see-what-each-answer-teaches-the-model).
 - **No probability for a response.** After a response that the model calls impossible, the fit fails, and the trial
   teaches nothing. Give every response some probability, for example with a lapse rate, the share of trials in which the
   participant presses a button at random: write `lapse / 2 + (1 - lapse) * p` instead of `p`.
@@ -223,7 +257,8 @@ A program with the likelihood in the `model` block (`y ~ ...`) and `log_lik` in 
 ## See what the estimates are called
 
 Every parameter, and every other single number that the program computes, appears in `ado.estimate()` and in the data,
-as `post_mean_alpha` and `post_sd_alpha`. The elements of a vector are called `cut.1`, `cut.2`, and so on.
+as `post_mean_alpha` and `post_sd_alpha`. The elements of a vector are called `cut.1`, `cut.2`, and so on, also in
+`stop.sd`.
 
 If you want to see a quantity on another scale, calculate it in the program. `hyperbolic`, for example, has
 `real log_k = log(k);` in `generated quantities`.

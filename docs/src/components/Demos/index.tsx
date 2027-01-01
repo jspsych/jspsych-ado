@@ -141,6 +141,43 @@ export const DEMOS: Demo[] = [
     ),
   },
   {
+    name: "random_dot_motion",
+    title: "Which way do the dots move?",
+    text: "Your response times count too. The model is the diffusion decision model (DDM).",
+    keyboard: true,
+    drawing: (
+      <>
+        <circle className={styles.thin} cx="100" cy="55" r="48" />
+        {[
+          [66, 48],
+          [84, 78],
+          [92, 26],
+          [104, 58],
+          [116, 84],
+          [120, 38],
+        ].map(([x, y]) => (
+          <circle key={x} cx={x} cy={y} r="3.5" {...to("translateX(18px)", styles.orange)} />
+        ))}
+        {[
+          [72, 66],
+          [80, 34],
+          [98, 90],
+          [108, 20],
+          [128, 62],
+          [90, 54],
+        ].map(([x, y], i) => (
+          <circle
+            key={x}
+            cx={x}
+            cy={y}
+            r="3.5"
+            {...to(`translate(${14 * Math.cos(i * 2)}px, ${14 * Math.sin(i * 2)}px)`, styles.green)}
+          />
+        ))}
+      </>
+    ),
+  },
+  {
     name: "magnitude_estimation",
     title: "How large does it feel?",
     text: "You answer with a number, on a slider. The model is Stevens's power law.",

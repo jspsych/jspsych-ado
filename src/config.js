@@ -16,8 +16,7 @@ export function checkConfig(jsPsych, config) {
   const need = (ok, message) => {
     if (!ok) throw new Error(`createADO: ${message}`);
   };
-  const only = (path, object) => {
-    const known = OPTIONS[path];
+  const only = (path, object, known = OPTIONS[path]) => {
     need(Object(object) === object, `\`${path.slice(0, -1)}\` must be { ${known[0]}: ... }.`);
     for (const name of Object.keys(object))
       need(known.includes(name), `there is no option ${path}${name}; use ${known.join(", ")}.`);
@@ -82,6 +81,35 @@ export function checkConfig(jsPsych, config) {
     );
   }
 
+  // { min: 1, max: 10, step: 3 } -> [1, 4, 7, 10], also in what toJSON() saves.
+  const isObject = (x) => Object(x) === x && !Array.isArray(x);
+  for (const name of isObject(designs) ? Object.keys(designs) : []) {
+    const range = designs[name];
+    if (!isObject(range)) continue;
+    only(`designs.${name}.`, range, ["min", "max", "step"]);
+    const { min, max, step } = range;
+    const steps = Math.floor((max - min) / step + 1e-9);
+    need(
+      [min, max, step].every(Number.isFinite) && min < max && isCount(steps) && steps < 1e5,
+      `\`designs.${name}\` needs finite numbers: a min, a larger max, and a step that gives 2 to 100000 values.`,
+    );
+    // 3 * 0.1 is 0.30000000000000004, and participants would read that. But Math.PI must not become 3.14159265359.
+    const places = Math.max(0, 12 - Math.ceil(Math.log10(Math.max(-min, max))));
+    const round = (x, more) => Number(x.toFixed(places + more)) + 0; // -0 + 0 is 0
+    const tidy = (x) => (round(x, 0) === round(x, 2) ? round(x, 0) : x);
+    designs[name] = Array.from({ length: steps + 1 }, (_, i) =>
+      tidy(Math.min(max, min + i * step)),
+    );
+  }
+
+  const count = Array.isArray(designs)
+    ? designs.length
+    : Object.values(designs ?? {}).reduce((n, values) => n * [values].flat().length, 1);
+  const answers = Array.isArray(responses) ? responses.length : (responses.steps ?? 100);
+  need(
+    count * answers * samples < 2 ** 28, // numbers of 8 bytes, so 2 GB from each chain
+    `a browser cannot compare ${count} designs with ${answers} possible responses each. Use fewer designs or responses.`,
+  );
   const grid = Array.isArray(designs) ? designs : combinations(designs ?? {});
   need(
     grid.length && Object.keys(grid[0]).length,

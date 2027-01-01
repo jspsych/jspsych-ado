@@ -5,7 +5,7 @@ import { createADO, models } from "jspsych-ado";
 const jsPsych = initJsPsych();
 const ado = createADO(jsPsych, {
   model: models.hyperbolic,
-  designs: { t_ss: 0, t_ll: [5, 30, 90], r_ss: [20, 40, 60], r_ll: 80 },
+  designs: { t_ss: 0, t_ll: [5, 30, 90], r_ss: { min: 20, max: 60, step: 20 }, r_ll: 80 },
   responses: [0, 1],
   stop: { trials: 40 },
 });
@@ -17,6 +17,7 @@ const trial = {
 jsPsych.run([ado.preload({ message: "One moment" })]);
 const next: Promise<{ r_ss: number } | undefined> = trial.on_finish({ response: 1 });
 const k: number | undefined = ado.estimate()?.k.mean;
+const draws: Float64Array | undefined = ado.draws()?.k;
 
 // The other options, designs as a list, and a property that is not a number. An interface is accepted everywhere.
 interface Picture {

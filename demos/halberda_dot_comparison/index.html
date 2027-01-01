@@ -14,18 +14,21 @@
 </style>
 
 <script type="module">
-  import { createADO, models } from "../../src/index.js";
+  import { createADO, models } from "../../src/index.js"; // for your own page, see README.md
   import { drawDots } from "./task.js";
 
   const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
 
-  const counts = Array.from({ length: 12 }, (_, i) => 5 + i); // 5 to 16
+  const counts = { min: 5, max: 16, step: 1 }; // 5, 6, ..., 16
+
+  // For each trial, ADO picks one of the most informative of these designs.
+  // Equal numbers teach nothing and never come up.
   const ado = createADO(jsPsych, {
     model: models.weber_dots,
     designs: {
       n_blue: counts,
-      n_yellow: counts, // equal numbers teach nothing and never come up
-      control_mode: ["size_control", "area_control"],
+      n_yellow: counts,
+      control_mode: ["size_control", "area_control"], // for drawDots(), not for the model
     },
     stop: { trials: 40 },
   });
@@ -39,36 +42,44 @@
       <p>The difficulty adapts to you. Press any key to start.</p>`,
   };
 
-  const comparison = {
-    timeline: [
-      {
-        type: jsPsychHtmlKeyboardResponse,
-        stimulus: '<div style="font-size: 60px">+</div>',
-        choices: "NO_KEYS",
-        trial_duration: 250,
-      },
-      {
-        type: jsPsychCanvasKeyboardResponse,
-        canvas_size: [600, 800],
-        stimulus: (canvas) => drawDots(canvas, ado.design),
-        choices: "NO_KEYS",
-        trial_duration: 200,
-      },
-      {
-        type: jsPsychHtmlKeyboardResponse,
-        stimulus: `<p>Which color had more dots?</p>
-          <p>Press <kbd>B</kbd> for blue or <kbd>Y</kbd> for yellow.</p>`,
-        choices: ["b", "y"],
-        on_finish: (data) => {
-          // The model takes correct or incorrect, not the key. compareKeys() also accepts capital letters.
-          const right_key = ado.design.n_blue > ado.design.n_yellow ? "b" : "y";
-          data.correct = jsPsych.pluginAPI.compareKeys(data.response, right_key);
-          return ado.update(data.correct);
-        },
-      },
-    ],
+  const fixation = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: '<div style="font-size: 60px">+</div>',
+    choices: "NO_KEYS",
+    trial_duration: 250,
+  };
+
+  // ado.design is what to show now.
+  // ado.update() learns from the response and picks the next design.
+  const dots = {
+    type: jsPsychCanvasKeyboardResponse,
+    canvas_size: [600, 800],
+    stimulus: (canvas) => drawDots(canvas, ado.design),
+    choices: "NO_KEYS",
+    trial_duration: 200,
+  };
+
+  const question = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: `<p>Which color had more dots?</p>
+      <p>Press <kbd>B</kbd> for blue or <kbd>Y</kbd> for yellow.</p>`,
+    choices: ["b", "y"],
+    on_finish: (data) => {
+      let correct_key = "y";
+      if (ado.design.n_blue > ado.design.n_yellow) {
+        correct_key = "b";
+      }
+      // compareKeys() also accepts capital letters.
+      data.correct = jsPsych.pluginAPI.compareKeys(data.response, correct_key);
+      return ado.update(data.correct); // the model takes correct or incorrect, not the key
+    },
+  };
+
+  const adaptive_trials = {
+    timeline: [fixation, dots, question],
     loop_function: () => !ado.done,
   };
 
-  jsPsych.run([instructions, ado.preload(), comparison]);
+  // ado.preload() waits until the model is ready.
+  jsPsych.run([instructions, ado.preload(), adaptive_trials]);
 </script>

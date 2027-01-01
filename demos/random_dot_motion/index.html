@@ -1,0 +1,140 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width" />
+<title>Random dot motion with the diffusion decision model</title>
+<script src="https://unpkg.com/jspsych@8.5.0"></script>
+<script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response@2.1.0"></script>
+<script src="https://unpkg.com/@jspsych-contrib/plugin-rdk@2.0.0"></script>
+<link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
+<style>
+  body {
+    background: black;
+    color: white;
+  }
+</style>
+
+<script type="module">
+  import { createADO } from "../../src/index.js"; // for your own page, see README.md
+
+  // 1. The model in Stan: the diffusion decision model (Ratcliff, 1978). Noisy evidence
+  // starts halfway (0.5) between two boundaries, "correct" and "error", and adds up until
+  // it reaches one. How fast it adds up, the drift rate, depends on the coherence of the
+  // dots. Guide: https://jspsych.github.io/jspsych-ado/guides/response-times
+  const model = `
+    data {
+      int<lower=0> N;       // number of trials
+      vector[N] coherence;  // share of the dots that move together
+      vector[N] y;          // response time in seconds, negative after an error
+    }
+    parameters {
+      real<lower=0> k;      // sensitivity: the drift rate is k * coherence
+      real<lower=0> a;      // boundary separation: how much evidence is enough
+      real<lower=0> t0;     // nondecision time: to see the dots and to press the key
+    }
+    transformed parameters {
+      vector[N] log_lik;    // log probability density of each response
+      for (n in 1:N) {
+        real rt = abs(y[n]);
+        real drift = k * coherence[n];
+        if (rt <= t0)
+          log_lik[n] = negative_infinity();                   // impossible before t0
+        else if (y[n] > 0)
+          log_lik[n] = wiener_lpdf(rt | a, t0, 0.5, drift);   // correct
+        else
+          log_lik[n] = wiener_lpdf(rt | a, t0, 0.5, -drift);  // error
+      }
+    }
+    model {
+      k ~ lognormal(log(8), 0.7);     // most people: between 2 and 32
+      a ~ lognormal(log(1.4), 0.4);   // between 0.6 and 3.1
+      t0 ~ lognormal(log(0.4), 0.3);  // between 0.2 and 0.7
+      target += sum(log_lik);
+    }`;
+
+  const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
+
+  // 2. After each trial, ADO fits the model and chooses the coherence of the next trial.
+  const ado = createADO(jsPsych, {
+    model: model,
+    designs: { coherence: [0.032, 0.064, 0.128, 0.256, 0.512] },
+    responses: { min: -5, max: 5 }, // the range of y, in seconds
+    stop: { trials: 40 }, // for a study, plan 60 to 100
+  });
+
+  // 3. The experiment
+  const instructions = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: `
+      <p>In each trial, some dots move together, and the others flicker at random.</p>
+      <p>Do they move to the left or to the right? Press <kbd>←</kbd> or <kbd>→</kbd>,
+      and keep your fingers on these keys.</p>
+      <p>Answer as quickly and accurately as possible. Sometimes you can only guess.</p>
+      <p>Please stop here if flickering dots could be bad for your health.</p>
+      <p>Press any key to start.</p>`,
+  };
+
+  // The wait is random, so that nobody answers in advance.
+  const fixation = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: '<div style="font-size: 40px">+</div>',
+    choices: "NO_KEYS",
+    trial_duration: () => jsPsych.randomization.randomInt(400, 1200),
+  };
+
+  // ado.design is what to show now.
+  // ado.update() learns from the response and picks the next design.
+  const dots = {
+    type: jsPsychRdk,
+    coherence: () => ado.design.coherence,
+    coherent_direction: jsPsych.timelineVariable("direction"),
+    correct_choice: jsPsych.timelineVariable("correct_key"),
+    choices: ["ArrowLeft", "ArrowRight"],
+    trial_duration: null, // until the participant answers
+    background_color: "black",
+    aperture_type: 1, // a circle
+    aperture_width: 240, // pixels
+    aperture_center_x: () => window.innerWidth / 2, // the middle, also after a resize
+    aperture_center_y: () => window.innerHeight / 2,
+    RDK_type: 4, // each step, a dot moves on (chance: coherence) or jumps to a random place
+    number_of_sets: 3, // three groups of dots take turns, one per refresh of the screen
+    number_of_dots: 8, // in each group
+    move_distance: 10, // pixels per step: twice as fast at 120 Hz (see the guide)
+    on_finish: (data) => {
+      // Within 0.35 seconds, it was a guess, and after 5 seconds a break: learn nothing.
+      if (data.rt < 350 || data.rt > 5000) {
+        return ado.update(null);
+      }
+      // The y of the model: the time in seconds, negative after an error.
+      let y = data.rt / 1000;
+      if (!data.correct) {
+        y = -y;
+      }
+      return ado.update(y);
+    },
+  };
+
+  const adaptive_trials = {
+    timeline: [fixation, dots],
+    timeline_variables: [
+      { direction: 0, correct_key: ["ArrowRight"] }, // in degrees: 0 is right, 90 is up
+      { direction: 180, correct_key: ["ArrowLeft"] },
+    ],
+    sample: { type: "with-replacement", size: 1 }, // one of the two directions, at random
+    loop_function: () => !ado.done,
+  };
+
+  const results = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: () => {
+      const estimate = ado.estimate();
+      return `<h2>Finished</h2>
+        <p>Sensitivity: ${estimate.k.mean.toFixed(1)}. How well you see the motion.</p>
+        <p>Boundary separation: ${estimate.a.mean.toFixed(2)}. How cautious you are.</p>
+        <p>Nondecision time: ${estimate.t0.mean.toFixed(2)} s. For seeing and pressing.</p>
+        <p>Press any key to see the data.</p>`;
+    },
+  };
+
+  // ado.preload() waits until the model is ready.
+  jsPsych.run([instructions, ado.preload(), adaptive_trials, results]);
+</script>

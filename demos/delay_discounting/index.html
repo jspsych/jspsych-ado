@@ -8,21 +8,34 @@
 <link href="task.css" rel="stylesheet" />
 
 <script type="module">
-  import { createADO, models } from "../../src/index.js";
+  import { createADO, models } from "../../src/index.js"; // for your own page, see README.md
   import { posteriorCharts } from "./posterior_charts.js";
 
   const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
 
+  // For each trial, ADO picks one of the most informative of these designs.
   const ado = createADO(jsPsych, {
     model: models.hyperbolic,
     designs: {
-      t_ss: 0,
-      t_ll: [2, 3, 4, 6, 8, 12, 16, 20, 26, 52, 104, 156, 260, 520], // weeks
-      r_ss: Array.from({ length: 79 }, (_, i) => i + 1), // 1 to 79
-      r_ll: 80,
+      t_ss: 0, // weeks until the smaller amount (0 is now)
+      t_ll: [2, 3, 4, 6, 8, 12, 16, 20, 26, 52, 104, 156, 260, 520], // weeks until the larger one
+      r_ss: { min: 5, max: 75, step: 5 }, // smaller amount: 5, 10, ..., 75
+      r_ll: 80, // larger amount
     },
     stop: { trials: 42 },
   });
+
+  // For you, not for participants: open this page with ?dots=1 at the end of its address to see
+  // what each answer teaches the model, or with ?simulate=1 to see how 40 simulated participants
+  // do in this study.
+  if (jsPsych.data.getURLVariable("dots")) {
+    const view = await import("../posterior_dots.js"); // for your own page, see README.md
+    view.posteriorDots(ado);
+  }
+  if (jsPsych.data.getURLVariable("simulate")) {
+    const study = await import("../simulated_study.js"); // for your own page, see README.md
+    await study.simulatedStudy(jsPsych, ado);
+  }
 
   const instructions = {
     type: jsPsychHtmlButtonResponse,
@@ -32,35 +45,48 @@
     choices: ["Start"],
   };
 
+  // ado.design is what to show now.
+  // ado.update() learns from the response and picks the next design.
   const choice = {
-    timeline: [
-      {
-        type: jsPsychHtmlButtonResponse,
-        stimulus: "<p>Which would you prefer?</p>",
-        choices: () => [
-          `<b>$${ado.design.r_ss}</b>available now`,
-          `<b>$${ado.design.r_ll}</b>available in ${ado.design.t_ll} weeks`,
-        ],
-        button_html: (label) => `<button class="card">${label}</button>`,
-        prompt: "<p>Press <kbd>S</kbd> for sooner or <kbd>L</kbd> for later, or click.</p>",
-        on_finish: (data) => ado.update(data.response),
-      },
+    type: jsPsychHtmlButtonResponse,
+    stimulus: "<p>Which would you prefer?</p>",
+    choices: () => [
+      `<b>$${ado.design.r_ss}</b>available now`,
+      `<b>$${ado.design.r_ll}</b>available in ${ado.design.t_ll} weeks`,
     ],
+    button_html: (label) => `<button class="card">${label}</button>`,
+    prompt: "<p>Press <kbd>S</kbd> for sooner or <kbd>L</kbd> for later, or click.</p>",
+    on_finish: (data) => ado.update(data.response), // 0 = now, 1 = later
+  };
+
+  const adaptive_trials = {
+    timeline: [choice],
     loop_function: () => !ado.done,
   };
 
   // Keyboard shortcuts: S clicks the first card, L the second.
-  document.addEventListener("keydown", ({ key, repeat }) => {
-    const card = document.querySelectorAll(".card")[["s", "l"].indexOf(key.toLowerCase())];
-    if (!repeat) card?.click();
+  document.addEventListener("keydown", (event) => {
+    const cards = document.querySelectorAll(".card");
+    if (cards.length === 0 || event.repeat) {
+      return; // no question on the screen, or a key that is held down
+    }
+    const key = event.key.toLowerCase();
+    if (key === "s") {
+      cards[0].click();
+    }
+    if (key === "l") {
+      cards[1].click();
+    }
   });
 
   const results = {
     type: jsPsychHtmlButtonResponse,
-    stimulus: () =>
-      `<h2>Finished</h2><p>What the model learned, trial by trial:</p>${posteriorCharts(ado.history)}`,
+    stimulus: () => `<h2>Finished</h2>
+      <p>What the model learned, trial by trial:</p>
+      ${posteriorCharts(ado.history)}`,
     choices: ["Show the data"],
   };
 
-  jsPsych.run([instructions, ado.preload(), choice, results]);
+  // ado.preload() waits until the model is ready.
+  jsPsych.run([instructions, ado.preload(), adaptive_trials, results]);
 </script>

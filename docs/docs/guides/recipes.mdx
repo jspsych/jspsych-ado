@@ -5,41 +5,137 @@ description: Simulated participants, stopping rules, time limits, feedback, prac
 
 # Recipes
 
-In these examples, `ado` is the adaptive procedure that `createADO()` returned, `trial` is the trial that collects the
-response, as in [Getting started](/getting-started), and `settings` stands for your other options.
+In these examples, `ado` is the adaptive procedure that `createADO()` returned, `choice` is the trial that collects the
+response, and `adaptive_trials` repeats it, all as in [Getting started](/getting-started).
 
-## Try the study before anybody takes part
+## Try the study with simulated participants
 
-Add `simulation_options` to the trial that collects the response, and start with `jsPsych.simulate()`:
+jsPsych has a [simulation mode](https://www.jspsych.org/latest/overview/simulation/), in which the computer answers
+instead of a person. `ado.simulate()` makes these answers follow your model, with parameters that you choose. Add it to
+the trial that collects the response as `simulation_options`, and start with `jsPsych.simulate()`:
 
-```js {6,13-14}
+```js {4,8}
 const choice = {
-  timeline: [
-    {
-      type: jsPsychHtmlButtonResponse,
-      // stimulus, choices, and on_finish as before
-      simulation_options: ado.simulate({ k: 0.02, tau: 0.1 }),
-    },
-  ],
-  loop_function: () => !ado.done,
+  type: jsPsychHtmlButtonResponse,
+  // stimulus, choices, and on_finish as before
+  simulation_options: ado.simulate({ k: 0.02, tau: 0.1 }),
 };
 
-// jsPsych.run([ado.preload(), choice]);
-await jsPsych.simulate([ado.preload(), choice]);
-console.table(ado.history.map(({ estimate }) => estimate.k));
+// Instead of jsPsych.run():
+await jsPsych.simulate([ado.preload(), adaptive_trials]);
+console.table(ado.history.map((trial) => trial.estimate.k));
 ```
 
-The simulated participant follows your model with these parameters. At the end, the browser's console shows the estimate
-of `k` after every trial. From which one on is it close enough to 0.02? Do this a few times for several kinds of
-participants, including unusual ones, and you will know how many trials you need.
+`await` waits for the end of the experiment. Then the browser's console shows a table with the estimate of `k` after every
+trial, its mean and its standard deviation. From which trial on is it close enough to 0.02? The
+[next recipe](#find-the-right-designs-for-your-priors) answers this for 40 participants at once.
 
 - You can leave `simulation_options` in the finished study. It does nothing in a real run.
+- Most plugins can be simulated. One that cannot, such as the one for [moving dots](/guides/response-times), waits for a
+  real answer.
 - Call `ado.simulate()` directly, not inside a function.
 - A vector is given as a list: `{ cut: [-1, 1] }`.
 - To get the same simulated run again, call `jsPsych.randomization.setSeed("1")` before `createADO()`.
 
-If the trial records something other than `y`, add a function that turns `y` into it. For a reaction time, that is
-`ado.simulate({ mu: 6.5, sigma: 0.3 }, (y) => ({ rt: y }))`. Without an `rt`, the simulated reaction time is 500 ms.
+If the trial records something other than `y`, add a function that turns `y` into it. For a response time, that is
+`ado.simulate({ mu: 6.5, sigma: 0.3 }, (y) => ({ rt: y }))`. Without an `rt`, the simulated response time is 500 ms, which
+must be within the `trial_duration`.
+
+## Find the right designs for your priors
+
+Patient people need other delays than impatient ones, and your priors say how patient people can be. So let participants
+drawn from the priors show which values you should offer. In `designs`, start with values from surely too low to surely
+too high, here delays from 6 hours to 20 years:
+
+```js
+t_ll: [0.25, 0.5, 1, 2, 4, 7, 14, 30, 60, 120, 365, 730, 1825, 3650, 7300],
+```
+
+Then add this below `createADO()`, and open your page with `?simulate=1` at the end of its address, or `&simulate=1` if
+there is already a `?`:
+
+```js
+// For you, not for participants.
+if (jsPsych.data.getURLVariable("simulate")) {
+  const study = await import("https://unpkg.com/jspsych-ado@%VERSION%/demos/simulated_study.js");
+  await study.simulatedStudy(jsPsych, ado);
+}
+```
+
+Instead of the experiment, 40 simulated participants take part. Their parameters cover the whole range of the priors,
+and they answer as the model says. That takes about a minute, or at least five with response times. Then the page shows
+which designs were chosen for whom, how far the estimates are off after more and more trials, and whether the sampler
+works. [Try it with a demo](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/?simulate=1). In the example of
+[Getting started](/getting-started) with the long list above, the table of the delays looks like this:
+
+<img
+  src={require("@site/static/img/simulated-study.png").default}
+  width="488"
+  alt="A table with a row for each delay and a column for each participant, by their true k. The dark fields go from the top left to the bottom right."
+/>
+
+Each column is a participant, and the darker a field, the more often this delay was chosen for them. The patient people on
+the left, with a small `k`, were mostly asked about years, and the impatient ones on the right about days. A column with
+fields from top to bottom, such as the one left of the middle, is somebody who answers almost at random.
+
+- **People whom you do not expect**, for example somebody who would wait for ten years:
+  [narrow the prior](/guides/writing-a-model#say-what-you-know-beforehand), and open the page again. If people whom you
+  expect are missing, widen it, or their estimates will be wrong. For a built-in model, copy
+  [its program](/reference/models) into your page first.
+- **Dark fields at one end of the list:** if the last charts on the page show that the estimates of these people are off,
+  add values beyond that end, as far as your task allows, or between two that are far apart. In some tasks, such as
+  [moving dots](/guides/response-times), the ends teach the most about everybody. There, the task sets the limits.
+- **Hardly any fields at one end:** you can remove these values, such as 0.25 here, but they do no harm. Keep at least
+  the range that stands above the table (98% of the trials), because unusual people need the rare values.
+- **The steps:** about ten values for each variable are enough. If they go from very small to very large, as delays do,
+  take each about twice the one before, and otherwise equal steps, such as `{ min: 5, max: 75, step: 5 }` for amounts.
+  Smaller steps help only a little.
+- **How many trials:** a table on the page says how far the estimates are off on average after a quarter, half, three
+  quarters, and all of the trials. In this example, that is 24% for `k` after 20 trials, and 14% after 40. Plan some
+  more, because real people are less regular than the model.
+- **Comparing two lists:** the same 40 people take part again, unless you change the model or its priors. Still, a
+  difference such as 20% and 25% can be chance. With `study.simulatedStudy(jsPsych, ado, 100)`, 100 people take part.
+
+A range that is too narrow does the most harm. With delays from 2 to 7 days, 22 of 120 simulated participants got a `k`
+that was more than 3 times too large or too small; with the long list above, only 2 did.
+
+These participants do not see your trials, so the page finds no mistakes in them:
+[answer a few trials yourself](#see-what-each-answer-teaches-the-model), too. It also does not say how many participants
+you need. You can leave the lines in the finished study, because they do nothing without `simulate` in the address. With
+two procedures, pass one of them at a time. With npm, import from `jspsych-ado/demos/simulated_study.js`, in TypeScript
+with `// @ts-ignore` above that line.
+
+## See what each answer teaches the model
+
+Add this below `createADO()`, and open your page with `?dots=1` at the end of its address, or `&dots=1` if there is already
+a `?`:
+
+```js
+// For you, not for participants.
+if (jsPsych.data.getURLVariable("dots")) {
+  const view = await import("https://unpkg.com/jspsych-ado@%VERSION%/demos/posterior_dots.js");
+  view.posteriorDots(ado);
+}
+```
+
+Below the experiment, 100 dots for each parameter show where its value probably is, and each answer moves some of them.
+[Try it with a demo](https://jspsych.github.io/jspsych-ado/demos/delay_discounting/?dots=1). First decide which
+participant you are, for example one with a `k` of 0.005 per week, to whom $80 in a year is worth $63 now. Then answer
+as this one would, and check four things:
+
+- **The first piles are the priors.** They must cover every value that a participant may have.
+- **`y` is the right value for your answer**, for example 0 for the first button. If not, the response is translated
+  wrongly.
+- **The dots move the right way**, and in the end they are around your value. In the example of
+  [Getting started](/getting-started), `k` gets smaller after "Later". If `y` is right and they still move the other way,
+  look for a wrong sign in the program.
+- **Every pile gets narrower or moves to one side at some time.** If one never does, your answers teach nothing about
+  that parameter: try other designs, or a simpler model.
+
+The data stay the same, and participants see nothing of this unless you send them an address with `dots`. The dots cover
+what your experiment fixes to the lower edge of the window. With two procedures, call `view.posteriorDots()` for each,
+and scroll down if you see only one. With npm, import from `jspsych-ado/demos/posterior_dots.js`, in TypeScript with
+`// @ts-ignore` above that line.
 
 ## Stop when the estimates are precise
 
@@ -54,23 +150,34 @@ This stops after 40 trials or, from the 15th on, as soon as the standard deviati
 - **List the parameter for consistency too**, here `tau`. Without it, a few answers that happen to agree can end the
   session of an inconsistent participant early, with an estimate that looks precise but is wrong.
 - **Set the limits 10 to 20% below what you need**, because the standard deviations are estimates themselves.
-- **Try your limits with simulated participants.** With the questions from Getting started, the limits above end 20 to
-  70% of the sessions within 25 trials, depending on the participant.
+- **Try your limits with [simulated participants](#find-the-right-designs-for-your-priors).** With the questions from
+  Getting started and participants from the whole range of the priors, the limits above end about 40% of the sessions
+  early, but hardly any if `tau` is above 1, because its standard deviation grows with it.
 
 ## Show feedback about the last answer
 
-After `ado.update()`, `ado.design` is already the next question. The one just answered is in `ado.history`. Put this
-trial after the question, in the same `timeline`:
+After `ado.update()`, `ado.design` is already the next question. The one just answered is the last entry of
+`ado.history`:
 
 ```js
 const feedback = {
   type: jsPsychHtmlButtonResponse,
   stimulus: () => {
-    const { design, response } = ado.history.at(-1);
-    if (response === null) return "Too slow.";
-    return response ? `You will wait ${design.t_ll} days.` : `You take $${design.r_ss} now.`;
+    const last = ado.history.at(-1);
+    if (last.response === null) {
+      return "Too slow.";
+    }
+    if (last.response === 1) {
+      return `You will wait ${last.design.t_ll} days.`;
+    }
+    return `You take $${last.design.r_ss} now.`;
   },
   choices: ["Next"],
+};
+
+const adaptive_trials = {
+  timeline: [choice, feedback],
+  loop_function: () => !ado.done,
 };
 ```
 
@@ -79,7 +186,7 @@ const feedback = {
 Put all parts of a trial into the same `timeline`, and call `ado.update()` in the one that collects the response:
 
 ```js
-const adaptive = {
+const adaptive_trials = {
   timeline: [fixation, stimulus, response, feedback],
   loop_function: () => !ado.done,
 };
@@ -87,38 +194,68 @@ const adaptive = {
 
 ## Use the keyboard
 
-With jsPsych's keyboard plugins, the response is a key. Translate it into the value that `y` has in your model:
+With jsPsych's keyboard plugins, the response is a key. Translate it into the value that `y` has in your model. Here, F is
+0 and J is 1:
 
 ```js
-on_finish: (data) => ado.update({ f: 0, j: 1 }[data.response?.toLowerCase()]),
+choices: ["f", "j"], // without this, every other key would count as F
+on_finish: (data) => {
+  if (data.response === null) {
+    return ado.update(null); // too slow
+  }
+  return ado.update(jsPsych.pluginAPI.compareKeys(data.response, "j"));
+},
 ```
 
-`toLowerCase()` is there because jsPsych records `"F"` when Caps Lock is on, and `?.` because it records `null` when
-there is no response.
+`compareKeys()` says whether the key was J, also when Caps Lock is on, and `ado.update()` takes `true` as 1 and `false`
+as 0.
+
+A simulated participant has to press a key, too, so say which one belongs to each `y`:
+
+```js
+simulation_options: ado.simulate({ k: 0.02, tau: 0.1 }, (y) => {
+  if (y === 1) {
+    return { response: "j" };
+  }
+  return { response: "f" };
+}),
+```
 
 ## Score answers as correct or incorrect
 
-If the model describes accuracy, work out the right key from the design, before `ado.update()` changes it:
+If the model describes accuracy, work out the correct key from the design, before `ado.update()` changes it:
 
 ```js
-const right_key = () => (ado.design.n_blue > ado.design.n_yellow ? "f" : "j");
-const wrong_key = () => (right_key() === "f" ? "j" : "f");
-
-const response = {
-  type: jsPsychHtmlKeyboardResponse,
-  // ...
-  on_finish: (data) => {
-    if (data.response === null) return ado.update(null); // too slow
-    data.correct = jsPsych.pluginAPI.compareKeys(data.response, right_key());
-    return ado.update(data.correct);
-  },
-  simulation_options: ado.simulate({ w: 0.2 }, (y) => ({
-    response: y ? right_key() : wrong_key(),
-  })),
-};
+choices: ["f", "j"],
+on_finish: (data) => {
+  if (data.response === null) {
+    return ado.update(null); // too slow
+  }
+  let correct_key = "j";
+  if (ado.design.n_blue > ado.design.n_yellow) {
+    correct_key = "f";
+  }
+  data.correct = jsPsych.pluginAPI.compareKeys(data.response, correct_key);
+  return ado.update(data.correct);
+},
 ```
 
-`ado.update()` takes `true` and `false` as 1 and 0.
+For a simulated participant, turn the `y` of the model, 1 for correct and 0 for incorrect, into a key:
+
+```js
+simulation_options: ado.simulate({ w: 0.2 }, (y) => {
+  let correct_key = "j";
+  let wrong_key = "f";
+  if (ado.design.n_blue > ado.design.n_yellow) {
+    correct_key = "f";
+    wrong_key = "j";
+  }
+  if (y === 1) {
+    return { response: correct_key };
+  }
+  return { response: wrong_key };
+}),
+```
 
 ## Allow for missing responses
 
@@ -128,9 +265,12 @@ anything from it. Never calculate with a missing response: in JavaScript, `null 
 In a go/no-go task, not responding is an answer. There, write `ado.update(data.response !== null)`, and ignore the
 warnings in the console.
 
-## Model reaction times
+## Model response times
 
-Give `responses` a range that is wide enough for every participant, and pass the reaction time to `ado.update()`:
+This is for a model of the response time alone. If the choice counts too, see
+[Choice and response time](/guides/response-times).
+
+Give `responses` a range that is wide enough for every participant, and pass the response time to `ado.update()`:
 
 ```js
 responses: { min: 0, max: 5000 },
@@ -143,18 +283,21 @@ on_finish: (data) => ado.update(data.rt),
 If the response is a number that does not come from a key press or a click, such as one that you measure yourself, set
 `data.rt` before `ado.update()`. While `data.rt` is `null`, jspsych-ado assumes that there was no response.
 
-**With a time limit,** the slowest reaction times are missing, which biases the estimates. Either set no limit, or tell
+**With a time limit,** the slowest response times are missing, which biases the estimates. Either set no limit, or tell
 the model about it. For a limit of 3 seconds, use `responses: { min: 0, max: 3000 }` and count a missing response as
 3,000 ms:
 
 ```js
 on_finish: (data) => {
-  if (data.rt === null) data.rt = 3000;
+  if (data.rt === null) {
+    data.rt = 3000;
+  }
   return ado.update(data.rt);
 },
 ```
 
-In the program, use the probability of being slower than the limit for these trials, such as
+(If you end a block during a trial, its `data.rt` is `undefined`. That is not a slow response, so compare with `null`, as
+here.) In the program, use the probability of being slower than the limit for these trials, such as
 `lognormal_lccdf(3000 | mu, sigma)` where `y[n] >= 3000`.
 
 If the console warns before the first trial that the model expects responses outside the range, ignore it here. With
@@ -165,6 +308,9 @@ simulation_options: () => ({
   data: { rt: Math.exp(jsPsych.randomization.sampleNormal(7.6, 0.4)) },
 }),
 ```
+
+In the [simulated study](#find-the-right-designs-for-your-priors), nobody is late either, so its estimates for slow
+participants are wrong.
 
 ## Use the position of a click
 
@@ -184,20 +330,26 @@ const recall = {
   stimulus: `<div id="area" style="width: 400px; height: 400px; outline: solid"></div>`,
   choices: [], // no key ends this trial
   on_load: () => {
-    const finish = ({ offsetX: x, offsetY: y }) => {
-      const response = Math.max(1, Math.hypot(x - target.x, y - target.y));
-      jsPsych.finishTrial({ x, y, target, response });
-    };
-    document.querySelector("#area")?.addEventListener("click", finish);
+    const area = document.querySelector("#area");
+    if (area === null) {
+      return; // a simulated run does not draw it
+    }
+    area.addEventListener("click", (event) => {
+      const x = event.offsetX;
+      const y = event.offsetY;
+      const distance = Math.hypot(x - target.x, y - target.y); // in pixels
+      const response = Math.max(1, distance);
+      jsPsych.finishTrial({ x: x, y: y, target: target, response: response });
+    });
   },
   on_finish: (data) => ado.update(data.response),
   simulation_options: ado.simulate({ start: 20, growth: 5, guess: 0.05 }),
 };
 ```
 
-`?.` and `[]` are there for simulated runs: these do not draw the area, and with `"NO_KEYS"`, their responses would count
-as missing. (In jsPsych's mode `"visual"` they do draw it, and wait for a click.) If you put anything into the area, give
-it the style `pointer-events: none`, because `offsetX` and `offsetY` count from the element that was clicked.
+`choices: []` is also for simulated runs: with `"NO_KEYS"`, their responses would count as missing. (In jsPsych's mode
+`"visual"`, the area is drawn, and the trial waits for a click.) If you put anything into the area, give it the style
+`pointer-events: none`, because `offsetX` and `offsetY` count from the element that was clicked.
 
 If the errors across and down are independent, normal, equally large and centered on the target, the distance has a
 Rayleigh distribution, in which 0 is impossible: hence `Math.max(1, ...)`. In the program, with errors whose standard
@@ -210,11 +362,20 @@ log_lik[n] = log_mix(guess, -log(400), rayleigh_lpdf(y[n] | sigma));
 
 `guess` is the share of clicks at random. Do not leave it out: a single forgotten dot can double the estimates.
 
-**If both numbers matter,** for example because errors are larger across than down, divide the area around the target
-into 10 × 10 cells of 40 pixels, and let the response be the number of the cell:
+<details>
+<summary>If both numbers matter</summary>
+
+For example, errors may be larger across than down. Then divide the area around the target into 10 × 10 cells of 40
+pixels, and let the response be the number of the cell:
 
 ```js
-responses: Array.from({ length: 100 }, (_, i) => i),
+const cells = [];
+for (let cell = 0; cell < 100; cell++) {
+  cells.push(cell);
+}
+
+// in createADO():
+responses: cells,
 ```
 
 ```js
@@ -248,13 +409,28 @@ log_lik[n] = log(guess / 100 + (1 - guess) * cell);
 Choose cells that are about as wide as the standard deviation of the errors. With six delays and 100 cells, an update
 takes about 0.1 seconds on a laptop, and longer with more of either.
 
+</details>
+
 ## Add practice trials
 
-Create two procedures, each with its own `label` and its own `preload()`:
+Create two procedures, each with its own `label`, trials, and `preload()`:
 
 ```js
-const practice = createADO(jsPsych, { ...settings, label: "practice" });
-const main = createADO(jsPsych, { ...settings, label: "main" });
+const practice = createADO(jsPsych, {
+  // model and designs as before
+  stop: { trials: 5 },
+  label: "practice",
+});
+
+const main = createADO(jsPsych, {
+  // model and designs as before
+  stop: { trials: 40 },
+  label: "main",
+});
+
+// The trial in practice_trials uses practice.design and practice.update(),
+// and the one in main_trials uses main.design and main.update().
+jsPsych.run([practice.preload(), practice_trials, main.preload(), main_trials]);
 ```
 
 The label is saved as `ado_label` in every row.
@@ -265,7 +441,10 @@ jsPsych counts a loop as one step, so its progress bar would be full long before
 fixed, use `repetitions` instead:
 
 ```js
-const choice = { timeline: [trial], repetitions: 40 };
+const adaptive_trials = {
+  timeline: [choice],
+  repetitions: 40, // the same number as in stop
+};
 ```
 
 ## Compare with random questions
@@ -274,37 +453,60 @@ const choice = { timeline: [trial], repetitions: 40 };
 control condition if you want to show what the adaptive questions gain:
 
 ```js
-const strategy = jsPsych.randomization.sampleWithoutReplacement(["ado", "random"], 1)[0];
-const ado = createADO(jsPsych, { ...settings, strategy });
-jsPsych.data.addProperties({ strategy });
+const strategies = ["ado", "random"];
+const strategy = jsPsych.randomization.sampleWithoutReplacement(strategies, 1)[0];
+jsPsych.data.addProperties({ strategy: strategy });
+
+const ado = createADO(jsPsych, {
+  // model, designs, and stop as before
+  strategy: strategy,
+});
 ```
 
 ## Mix two procedures
 
-jsPsych can interleave adaptive procedures, for example one with small and one with large amounts of money. One of the
-two can be a jsPsych staircase, which takes only `true` or `false`, even if there was no response.
+jsPsych can interleave adaptive procedures, for example one with small and one with large amounts of money. Give each a
+`label`, so that you can tell their trials apart in the data. One of the two can be a jsPsych staircase, which takes only
+`true` or `false`, even if there was no response.
 
 ```js
 const tracks = jsPsych.adaptive.createInterleaved([small, large]);
-const question = ({ r_ss, r_ll, t_ll }) => `$${r_ss} now, or $${r_ll} in ${t_ll} days?`;
 
-const mixed = {
-  timeline: [
-    {
-      type: jsPsychHtmlButtonResponse,
-      stimulus: () => question(tracks.next().level), // picks the procedure: call it once per trial, and first
-      choices: () => ["Now", `In ${tracks.current.level.t_ll} days`], // everywhere else, use tracks.current
-      on_finish: (data) => tracks.update(data.response),
-    },
-  ],
+const choice = {
+  type: jsPsychHtmlButtonResponse,
+  stimulus: () => {
+    const design = tracks.next().level; // picks one of the two procedures
+    return `$${design.r_ss} now, or $${design.r_ll} in ${design.t_ll} days?`;
+  },
+  choices: ["Now", "Later"],
+  on_finish: (data) => tracks.update(data.response),
+};
+
+const adaptive_trials = {
+  timeline: [choice],
   loop_function: () => !tracks.done,
 };
 
-jsPsych.run([small.preload(), large.preload(), mixed]);
+jsPsych.run([small.preload(), large.preload(), adaptive_trials]);
 ```
 
-To simulate, write `const a = small.simulate(...)`, `const b = large.simulate(...)`, and
-`simulation_options: () => (tracks.current === small ? a : b)`.
+Call `next()` only once per trial, because it picks again each time. If another setting needs the design, such as
+`choices`, use `tracks.current.level` there.
+
+To simulate, prepare a participant for each procedure:
+
+```js
+const small_participant = small.simulate({ k: 0.02, tau: 0.1 });
+const large_participant = large.simulate({ k: 0.01, tau: 0.1 });
+
+// in the trial:
+simulation_options: () => {
+  if (tracks.current === small) {
+    return small_participant;
+  }
+  return large_participant;
+},
+```
 
 ## Save the whole run
 
@@ -320,16 +522,19 @@ a fit failed. Another version may ask other questions, and then the estimates ar
 the `value` of that row, and `saved.version` the version:
 
 ```js
-const again = createADO(jsPsych, saved.config);
-await again.ready();
-for (const { response } of saved.history) await again.update(response);
+const ado = createADO(jsPsych, saved.config);
+await ado.ready();
+for (const trial of saved.history) {
+  await ado.update(trial.response);
+}
 ```
 
-To continue somebody's run in a second session, do this before `jsPsych.run()`, but with more trials in total:
-`createADO(jsPsych, { ...saved.config, stop: { trials: 80 } })`.
+To continue somebody's run in a second session, put these lines in place of your `createADO()`. For more trials, such as
+80 in total, write `saved.config.stop = { trials: 80 };` above them.
 
 ## Draw the estimates
 
 The demo [Money now or later](/demos) ends with charts of how the estimates developed. To draw them in an experiment of
 your own, copy `posterior_charts.js` from
-[its folder](https://github.com/jspsych/jspsych-ado/tree/main/demos/delay_discounting).
+[its folder](https://github.com/jspsych/jspsych-ado/tree/main/demos/delay_discounting). For charts of your own,
+[`ado.draws()`](/reference/create-ado#draws) has the values behind the estimates.
