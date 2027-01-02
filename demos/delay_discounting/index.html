@@ -5,11 +5,23 @@
 <script src="https://unpkg.com/jspsych@8.5.0"></script>
 <script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
 <link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
-<link href="task.css" rel="stylesheet" />
+<style>
+  .card {
+    width: min(220px, 46vw);
+    min-height: 140px;
+    margin: 6px;
+    padding: 0;
+    white-space: normal;
+  }
+  .card b {
+    display: block;
+    margin-bottom: 12px;
+    font-size: 32px;
+  }
+</style>
 
 <script type="module">
   import { createADO, models } from "../../src/index.js"; // for your own page, see README.md
-  import { posteriorCharts } from "./posterior_charts.js";
 
   const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
 
@@ -54,7 +66,7 @@
       `<b>$${ado.design.r_ss}</b>available now`,
       `<b>$${ado.design.r_ll}</b>available in ${ado.design.t_ll} weeks`,
     ],
-    button_html: (label) => `<button class="card">${label}</button>`,
+    button_html: (label) => `<button class="jspsych-btn card">${label}</button>`,
     prompt: "<p>Press <kbd>S</kbd> for sooner or <kbd>L</kbd> for later, or click.</p>",
     on_finish: (data) => ado.update(data.response), // 0 = now, 1 = later
   };
@@ -82,8 +94,8 @@
   const results = {
     type: jsPsychHtmlButtonResponse,
     stimulus: () => `<h2>Finished</h2>
-      <p>What the model learned, trial by trial:</p>
-      ${posteriorCharts(ado.history)}`,
+      <p>Your discount rate: <b>${ado.estimate().k.mean.toPrecision(2)}</b> per week.</p>
+      <p>Smaller means that you are more patient.</p>`,
     choices: ["Show the data"],
   };
 

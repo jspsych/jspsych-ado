@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_call: # release.yml runs this file, so a release passes exactly the checks a pull request does
+  workflow_call: # release.yml runs this file, so a release passes the same tests as a pull request
 
 permissions:
   contents: read

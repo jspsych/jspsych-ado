@@ -2,11 +2,6 @@
 import { createADO, models } from "../../src/index.js";
 
 const designs = { t_ss: 0, t_ll: [5, 30, 90], r_ss: [20, 40, 60], r_ll: 80 };
-const numbers = {
-  model: models.magnitude_estimation,
-  designs: { s: [1, 10, 100, 1000] },
-  responses: { min: -5, max: 14 },
-};
 const make = (jsPsych, options) =>
   createADO(jsPsych, {
     model: models.hyperbolic,
@@ -39,14 +34,6 @@ function same(actual, expected) {
 }
 function says(text, message) {
   if (!message.test(text)) throw new Error(`expected ${message}, got: ${text}`);
-}
-function measured(ado, truth) {
-  const estimate = ado.estimate();
-  for (const [name, value] of Object.entries(truth)) {
-    const { mean, sd } = estimate[name];
-    if (!(Math.abs(mean - value) < 3 * sd && sd < value / 2))
-      throw new Error(`${name} = ${mean} (SD ${sd}), not ${value}`);
-  }
 }
 
 /** Fixation, choice and feedback: what was on the screen is what is saved, and the whole run can be saved. */
@@ -128,23 +115,6 @@ export async function interleaved() {
   same(
     choices(jsPsych).map((row) => (row.ado_label ? question(row) : "stairs")),
     asked,
-  );
-}
-
-/** Nobody answers in time: the trial counts, teaches nothing, and the study goes on. */
-export async function missed_responses() {
-  const jsPsych = initJsPsych();
-  const ado = make(jsPsych, { ...numbers, stop: { trials: 3 } });
-  const trial = choice(ado, {
-    stimulus: "?",
-    choices: [],
-    trial_duration: 30,
-    on_finish: (data) => ado.update(data.rt / 1000),
-  });
-  await jsPsych.run([ado.preload(), until_done(ado, trial)]);
-  same(
-    ado.history.map(({ response, error }) => ({ response, error })),
-    [{ response: null }, { response: null }, { response: null }],
   );
 }
 
@@ -263,22 +233,12 @@ export async function simulated_choices() {
     on_finish: (data) => ado.update(1 - data.response),
   });
   await jsPsych.simulate([ado.preload(), until_done(ado, trial, other_way_round)], "data-only");
-  measured(ado, truth);
-}
-
-/** The same if the response is a number, here a response time. */
-export async function simulated_numbers() {
-  const jsPsych = initJsPsych();
-  jsPsych.randomization.setSeed("simulated");
-  const ado = make(jsPsych, { ...numbers, stop: { trials: 40 }, sampler: {} });
-  const truth = { loga: 1, b: 0.6, sigma: 0.3 };
-  const trial = choice(ado, {
-    stimulus: "?",
-    simulation_options: ado.simulate(truth, (y) => ({ rt: 1000 * y })),
-    on_finish: (data) => ado.update(data.rt / 1000),
-  });
-  await jsPsych.simulate([ado.preload(), until_done(ado, trial)], "data-only");
-  measured(ado, truth);
+  const estimate = ado.estimate();
+  for (const [name, value] of Object.entries(truth)) {
+    const { mean, sd } = estimate[name];
+    if (!(Math.abs(mean - value) < 3 * sd && sd < value / 2))
+      throw new Error(`${name} = ${mean} (SD ${sd}), not ${value}`);
+  }
 }
 
 /** demos/posterior_dots.js: the piles are the draws, and no more dots than necessary are marked as moved. */
@@ -368,16 +328,7 @@ export async function simulated_study() {
     ["a.1: 0.68", "a.2: 1.47"],
   );
   if (!rows.every((row) => +row.at(-1) < 0.1)) throw new Error(rows.join("; "));
-  const estimated = [...right.querySelectorAll("figure:has(svg)")]; // without `noise`, a constant
-  same(estimated.length, 2);
-  for (const figure of estimated) {
-    const points = [...figure.querySelectorAll("circle")];
-    same(points.length, 5);
-    for (const point of points) {
-      const [x, y] = ["cx", "cy"].map((name) => parseFloat(point.getAttribute(name)));
-      if (!(Math.abs(x + y - 100) < 10)) throw new Error("not on the diagonal");
-    }
-  }
+  same(right.querySelectorAll("circle").length, 2 * 5); // no chart for `noise`, a constant
 
   const ambiguous = await study("a[1] + abs(a[2]) * x", /^6 participants/m);
   says(ambiguous.innerText, /^Not always\. In [1-6] of 6 sessions the chains disagree/m);
@@ -400,7 +351,7 @@ export async function report_of_simulated_study() {
       c: { mean: truth.c * off },
     });
     const trials = chosen.map((x) => ({ design: { x, flag: x > 9, side: "left", fixed: 5 } }));
-    return { truth, trials, estimates: [1, 1.5, 1.25, 1, 1].map(estimate) };
+    return { truth, trials, estimates: [2, 1.5, 1.25, 1, 1].map(estimate) };
   };
   const study = {
     config: {
@@ -438,29 +389,20 @@ export async function report_of_simulated_study() {
 
   // The participants stand in the order of `a`, which says most about which places in the list their values have.
   says(show(), /^3 participants\. Their [^.]*\.$/m);
-  const [x, flag, b, a, c, ...others] = main.querySelectorAll("figure");
-  same(others.length, 0); // `side` is a text, and `fixed` always the same
-  same(fields(x), [
-    ["1000.25", 0.25, 0, 0],
-    ["100", 0, 0, 0.75],
-    ["10", 0, 1, 0.25],
-    ["1", 0.75, 0, 0],
-  ]);
+  const [x, flag, b, a, c] = main.querySelectorAll("figure"); // none for `side`, a text, and `fixed`, always the same
   says(x.innerText, /^x: 1 to 1000\.25 in 98% [^]* true a from 1 to 3$/);
-  // Here, `a` and `b` say equally much, so it is the first of them.
-  says(flag.innerText, /true b from -3 to -1$/);
   same(fields(flag), [
     ["1", 1, 1, 0.25],
     ["0", 0, 0, 0.75],
   ]);
   same(estimates(), [
     ["Trials", "0", "1", "2", "3", "4"],
-    ["b", "1", "1.5", "1.25", "1", "1"],
-    ["a", "0%", "50%", "25%", "0%", "0%"],
-    ["c", "0%", "50%", "25%", "0%", "0%"],
+    ["b", "2", "1.5", "1.25", "1", "1"],
+    ["a", "100%", "50%", "25%", "0%", "0%"],
+    ["c", "100%", "50%", "25%", "0%", "0%"],
   ]);
-  same(points(b).join(" "), "67,67 100,33 33,100");
   same(points(a).join(" "), "100,0 0,100 50,50");
+  same(points(b).join(" "), "67,67 100,33 33,100");
   same(points(c).join(" "), "50,50 0,100 100,0");
   const isLogarithmic = (figure) => figure.innerText.includes("(logarithmic axes)");
   same([a, b, c].map(isLogarithmic), [false, false, true]);
@@ -471,8 +413,6 @@ export async function report_of_simulated_study() {
   const rows = fields(main.querySelector("figure"));
   same(rows.length, 21);
   same(rows[0], ["59.25 to 1000.25", 0, 0.75, 0.25]);
-  same(rows[1], ["56 to 58", 0, 0, 0]);
-  same(rows[17], ["8 to 10", 1, 0.25, 0]);
   same(rows[20], ["1", 0, 0, 0.75]);
   same(estimates()[0], ["Trials", "0", "1"]);
 

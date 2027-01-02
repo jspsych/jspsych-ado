@@ -6,8 +6,6 @@ description: An experiment with moving dots that learns from the response times,
 import Demo from "@site/src/components/Demo";
 import DiffusionModel from "@site/src/components/DiffusionModel";
 
-# Choice and response time
-
 How long somebody takes can say as much as what they answer. In this experiment, both decide which trial comes next.
 
 Some of the dots move to the left or to the right, and the others flicker at random. The participant says which way they
@@ -246,7 +244,8 @@ proportional, such as the difference between two prices. Three things have to ch
 
 - [The prior](/guides/writing-a-model#say-what-you-know-beforehand) of $$k$$ must suit the unit of the number, because the
   drift rate is their product. Numbers up to 100 are 200 times as large as the coherences here, so $$k$$ is 200 times as
-  small: `k ~ lognormal(log(0.04), 0.7)`.
+  small: `k ~ lognormal(log(0.04), 0.7)`. With numbers of 100 or more, also write
+  `responses: { min: -5, max: 5, steps: 250 }`.
 - The list should reach from small numbers to the largest that your task allows, because in this model the ends teach
   the most about everybody. [Simulated participants](/guides/recipes#find-the-right-designs-for-your-priors) show how
   close the estimates get with it.

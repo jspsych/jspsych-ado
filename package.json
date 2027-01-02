@@ -38,17 +38,14 @@
     "test": "node --test tests/*.test.mjs",
     "format": "prettier --write .",
     "check": "prettier --check . && tsc && node scripts/stanli.mjs && npm test",
-    "prepublishOnly": "npm run check",
-    "prepare": "husky"
+    "prepublishOnly": "npm run check"
   },
   "peerDependencies": {
     "jspsych": ">=8.4"
   },
   "devDependencies": {
     "@seantalts/stanli": "0.47.0",
-    "husky": "^9.1.7",
     "jspsych": "^8.5.0",
-    "lint-staged": "^17.7.1",
     "prettier": "^3.10.3",
     "puppeteer": "^26.3.0",
     "typescript": "^7.1.2",
@@ -59,8 +56,5 @@
   },
   "prettier": {
     "printWidth": 100
-  },
-  "lint-staged": {
-    "*": "prettier --write --ignore-unknown"
   }
 }

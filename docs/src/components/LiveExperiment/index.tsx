@@ -4,7 +4,7 @@ import useBaseUrl from "@docusaurus/useBaseUrl";
 import type { JsPsych } from "jspsych";
 import type * as Package from "../../../../src/index.js";
 import ValueChart, { LATER, TIMES, worth } from "./ValueChart";
-import type { Answer, Belief, Question } from "./ValueChart";
+import type { Belief } from "./ValueChart";
 import styles from "./styles.module.css";
 
 const QUESTIONS = 10;
@@ -14,8 +14,8 @@ const START = { phase: "start", belief: [-6.56, -4, -1.44], answers: [] } as Sta
 type State = {
   phase: "start" | "loading" | "running" | "done" | "failed";
   belief: Belief;
-  answers: Answer[];
-  next?: Question;
+  answers: Package.Trial<Record<string, number>>[];
+  next?: Record<string, number>;
 };
 
 /** A real adaptive experiment in the page. jsPsych, the library and its compiler load only when it starts. */
@@ -53,14 +53,13 @@ export default function LiveExperiment(): React.ReactElement {
       designs: {
         t_ss: 0,
         t_ll: Object.keys(TIMES).map(Number),
-        r_ss: Array.from({ length: 38 }, (_, i) => 2 * (i + 2)), // 4 to 78
+        r_ss: { min: 4, max: 78, step: 2 },
         r_ll: LATER,
       },
       stop: { trials: QUESTIONS },
     });
     const show = () => {
       if (experiment.current !== jsPsych) return;
-      const last = ado.done ? null : ado.design;
       const draws = ado.draws()!.log_k.sort();
       const tenth = draws.length / 10;
       setState({
@@ -68,12 +67,8 @@ export default function LiveExperiment(): React.ReactElement {
         belief: ado.trial_count
           ? [draws.at(tenth)!, ado.estimate()!.log_k.mean, draws.at(-tenth)!]
           : START.belief,
-        answers: ado.history.map(({ design, response }) => ({
-          days: design.t_ll,
-          now: design.r_ss,
-          waited: response === 1,
-        })),
-        next: last ? { days: last.t_ll, now: last.r_ss } : undefined,
+        answers: ado.history,
+        next: ado.done ? undefined : ado.design,
       });
     };
     const choice = {
@@ -98,7 +93,7 @@ export default function LiveExperiment(): React.ReactElement {
 
   const [most, value, least] = belief.map((log_k) => worth(log_k, 30));
   return (
-    <figure className={styles.panel} data-phase={phase}>
+    <figure className={styles.panel}>
       <figcaption>
         <h2 className={styles.title}>What is $80 later worth to you today?</h2>
         <p className={styles.lead}>
@@ -109,14 +104,14 @@ export default function LiveExperiment(): React.ReactElement {
       <ValueChart belief={belief} answers={answers} next={next} />
       <ul className={styles.legend}>
         <li className={styles.keyValue}>your value, with an 80% range</li>
-        <li className={styles.keyWaited}>you waited</li>
+        <li>you waited</li>
         <li className={styles.keyTook}>you did not</li>
       </ul>
       <div className={styles.stage} aria-live="polite">
         {phase === "start" && (
           <button
             type="button"
-            className={styles.start}
+            className="button button--primary"
             onClick={() => start().catch(() => setState({ ...START, phase: "failed" }))}
           >
             Start the experiment
@@ -130,7 +125,11 @@ export default function LiveExperiment(): React.ReactElement {
               To you, $80 in a month is worth about <b>${Math.round(value)}</b> today, probably
               between ${Math.floor(least)} and ${Math.ceil(most)}.
             </p>
-            <button type="button" onClick={start}>
+            <button
+              type="button"
+              className="button button--sm button--outline button--primary"
+              onClick={start}
+            >
               Start again
             </button>
             <Link to="/getting-started">Build this experiment</Link>

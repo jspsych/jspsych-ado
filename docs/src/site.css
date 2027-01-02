@@ -10,6 +10,27 @@ main :is(p, li, td, dd) a:is([class=""], :not([class])):hover {
   text-decoration-color: currentColor;
 }
 
+/* Docusaurus' buttons, with the size, corners and shadow of those on the jsPsych home page. */
+.button {
+  --ifm-button-border-radius: 9px;
+  --ifm-button-font-weight: 600;
+  --ifm-button-padding-vertical: 0.8rem;
+  font-family: inherit;
+  font-size: 1rem;
+  transition-property: color, background, border-color, transform;
+  white-space: normal; /* or large letters spill over the edge of a phone */
+}
+
+.button--primary:not(.button--outline) {
+  box-shadow: 0 10px 24px -12px var(--ifm-color-primary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button:hover {
+    transform: translateY(-2px);
+  }
+}
+
 /* A walkthrough: an ordered list with a rail, as on the other sites of the jsPsych family. */
 .steps {
   counter-reset: step;
@@ -103,9 +124,42 @@ main :is(p, li, td, dd) a:is([class=""], :not([class])):hover {
   }
 }
 
-/* The oranges of the theme have less than 3 to 1 on a light background. */
-:root[data-theme="light"] {
-  --jspsych-orange-dark: #dc720c;
+/* The two answers in the figures. The oranges of the theme have less than 3 to 1 on a light background. */
+:root {
+  --yes: var(--ifm-color-primary);
+  --no: #dc720c;
+}
+
+[data-theme="dark"] {
+  --yes: var(--ifm-color-primary-darkest);
+  --no: var(--jspsych-orange-bright);
+}
+
+.markdown figure {
+  break-inside: avoid;
+  margin: 1.5rem 0 2.5rem;
+  overflow: hidden;
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: 16px;
+}
+
+.markdown figcaption {
+  padding: 1rem 1.25rem 0.6rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.markdown figure b {
+  color: var(--ifm-heading-color);
+  font-weight: 600;
+}
+
+.markdown figure input {
+  display: block;
+  width: 100%;
+  margin: 0.2rem 0 0;
+  accent-color: var(--ifm-color-primary);
 }
 
 :focus-visible {

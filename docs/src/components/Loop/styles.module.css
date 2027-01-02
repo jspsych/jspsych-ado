@@ -1,8 +1,7 @@
 .loop {
-  --line: 2px;
   position: relative;
   margin-top: 4.5rem;
-  border: var(--line) solid var(--ifm-color-emphasis-300);
+  border: 2px solid var(--ifm-color-emphasis-300);
   border-radius: 28px;
 }
 
@@ -14,8 +13,7 @@
   height: 14px;
   border-radius: 50%;
   background-color: var(--jspsych-orange);
-  offset-path: inset(calc(-1 * var(--line) / 2) round 28px);
-  offset-rotate: 0deg;
+  offset-path: inset(-1px round 28px);
 }
 
 .steps {
@@ -27,24 +25,15 @@
   list-style: none;
 }
 
-.steps li {
-  margin: 0;
-}
-
-.station {
+.steps svg {
   position: relative;
-  display: grid;
-  place-items: center;
+  display: block;
   width: 64px;
-  height: 64px;
   margin: -33px 0 1.1rem;
-  background-color: var(--section, var(--ifm-background-color));
-  border: var(--line) solid var(--ifm-color-emphasis-300);
+  background-color: var(--ifm-background-surface-color);
+  border: 2px solid var(--ifm-color-emphasis-300);
   border-radius: 50%;
-}
-
-.station svg {
-  width: 28px;
+  forced-color-adjust: auto; /* or Chrome leaves the frame pale in high contrast */
   fill: none;
   stroke: var(--ifm-color-primary);
   stroke-width: 1.75;
@@ -72,7 +61,7 @@
   max-width: 75%;
   margin: 0;
   padding: 0 1rem;
-  background-color: var(--section, var(--ifm-background-color));
+  background-color: var(--ifm-background-surface-color);
   color: var(--ifm-color-content-secondary);
   font-size: 0.97rem;
   line-height: 1.7rem;
@@ -96,9 +85,8 @@
     position: relative;
   }
 
-  .station {
+  .steps svg {
     position: absolute;
-    top: 0;
     left: calc(-3.25rem - 33px);
     margin: 0;
   }
@@ -109,15 +97,15 @@
     animation: around 14s linear infinite;
   }
 
-  .station {
+  .steps svg {
     animation: arrive 14s linear infinite;
   }
 
-  .steps li:nth-child(2) .station {
+  .steps li:nth-child(2) svg {
     animation-delay: 1.8s;
   }
 
-  .steps li:nth-child(3) .station {
+  .steps li:nth-child(3) svg {
     animation-delay: 3.6s;
   }
 
@@ -128,27 +116,22 @@
   }
 
   [data-paused] .loop::before,
-  [data-paused] .station {
+  [data-paused] .steps svg {
     animation-play-state: paused;
   }
 }
 
 /* The dot is at the first step after 3% of its way, and 13% later at the next one. */
 @keyframes arrive {
-  0%,
-  10%,
-  100% {
-    border-color: var(--ifm-color-emphasis-300);
-  }
   3% {
     border-color: var(--jspsych-orange);
+  }
+  10% {
+    border-color: var(--ifm-color-emphasis-300);
   }
 }
 
 @keyframes around {
-  from {
-    offset-distance: 0%;
-  }
   to {
     offset-distance: 100%;
   }

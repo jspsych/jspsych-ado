@@ -1,36 +1,14 @@
 # Contributing to jspsych-ado
 
-First off, thank you for taking the time to contribute. Contributions from users and developers help make browser-based adaptive experiments easier to build, test, and reuse.
+Thank you for your help! Bug reports, examples, tests, models and better texts are all welcome.
 
-All types of contributions are welcome: from reporting bugs and improving documentation to adding examples, tests, tasks, models, or improvements to the adaptive engine.
-
-## How Can I Contribute?
-
-### Reporting Bugs
-
-Before creating a bug report, please check the [Issues](https://github.com/jspsych/jspsych-ado/issues) tab to see if the problem has already been reported.
-
-When filing an issue, please include:
-
-- The package version or commit you are using.
-- A minimal example or set of steps that reproduces the problem.
-- Any error message, console output, or failed test output, if applicable.
-
-### Suggesting Enhancements
-
-If you have an idea for a new feature, such as a new model, option, or demo:
-
-1. Open an issue to discuss it first.
-2. Provide a clear description of the use case and how it would benefit the package.
-
-### Pull Requests (PRs)
-
-1. **Fork** the repository and create your branch from `main`.
-2. **Install dependencies**: Run `npm install`. On Windows, clone the repository in WSL and work there.
-3. **Implement changes**: Ensure your code follows the existing style.
-4. **Add tests**: If you add or change behavior, add or update the relevant tests.
-5. **Run the checks**: `npm run check` runs everything that a pull request and a release must pass. It takes a minute or two, and loads jsPsych from a CDN.
-6. **Submit**: Open a PR with a concise title and a description of your changes.
+- **A bug:** look through the [issues](https://github.com/jspsych/jspsych-ado/issues) first. In a new one, name the
+  version or commit, the steps or a short example that show the problem, and the message in the console, if there is one.
+- **An idea**, such as a new model, option or demo: open an issue before you write it, and say who needs it for what.
+- **A pull request:** fork the repository, make a branch from `main`, and run `npm install`. On Windows, clone it in WSL and
+  work there. Add or change the tests for what you change. `npm run format` formats your files. `npm run check` runs
+  everything that a release must pass. It takes a minute or two, and loads jsPsych from a CDN. If you change a demo or
+  `docs/`, the website must build, too: `cd docs && npm install && npm run build`.
 
 ## Project structure
 
@@ -43,10 +21,10 @@ If you have an idea for a new feature, such as a new model, option, or demo:
 - `core/stanli/`: a copy of [stanli](https://github.com/seantalts/stanli), the Stan compiler and sampler.
 - `demos/`: complete experiments. They are also tests: each one is run in a browser by `npm test`.
 - `docs/`: [the website](https://jspsych.github.io/jspsych-ado/), made with Docusaurus. `cd docs && npm install && npm start`
-  shows it on your computer, and a push to `main` publishes it. It takes the quick start, the changelog, the models and
-  the demos from the files of this repository. After a change of `hyperbolic.stan` or of the expected information, run
-  both scripts in `docs/scripts/`: `precision.mjs` writes the chart on the first page, and `check-session.mjs` compares
-  the figures of "How it works" with the library.
+  shows it on your computer, and a push to `main` publishes it. It takes the quick start, the models and the demos from
+  the files of this repository. After a change of `hyperbolic.stan` or of the expected information, run both scripts in
+  `docs/scripts/`: `precision.mjs` writes the chart on the first page, and `check-session.mjs` compares the figures of
+  "How it works" with the library.
 
 There is no build step. The files in `src/` are the files that are published, so that a page can load them directly.
 
@@ -59,7 +37,7 @@ A task is not a part of the package: it is an ordinary jsPsych timeline, so a ne
    tasks can use it.
 2. People read the demos to learn and to copy. So write one named object for each screen, in the order of the session,
    with plain lists and `if`, and leave out what the task does not need.
-3. Add a row to `demos/README.md`, and a card to `docs/src/components/Demos/index.tsx`.
+3. Add a card to `docs/src/components/Demos/index.tsx`.
 4. Run `npm test`. It opens every demo in a browser and lets jsPsych's simulation answer it. For yours alone:
    `node --test --test-name-pattern="<name>" tests/browser.test.mjs`
 
@@ -97,4 +75,5 @@ seed may change slightly, so name the new version in the changelog too.
 
 ## Code of Conduct
 
-This project adheres to the [Contributor Covenant](CODE_OF_CONDUCT.md). By participating, you are expected to uphold it, maintaining a respectful, inclusive, and professional environment.
+jsPsych's [code of conduct](https://github.com/jspsych/jsPsych/blob/main/code-of-conduct.md) covers this repository, too.
+It says whom to write to if something happens.

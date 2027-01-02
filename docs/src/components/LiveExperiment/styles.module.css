@@ -1,11 +1,8 @@
-/* The panel, buttons and motion follow the live experiment on the jsPsych home page. */
+/* The panel, answers and motion follow the live experiment on the jsPsych home page. */
 .panel {
-  --waited: var(--ifm-color-primary);
-  --took: var(--jspsych-orange-dark);
-  --stage: #fcfefd;
   max-width: 38rem;
   margin: 0;
-  padding: clamp(1.1rem, 0.8rem + 1.4vw, 1.75rem);
+  padding: min(5.5vw, clamp(1.1rem, 0.8rem + 1.4vw, 1.75rem));
   background-color: var(--ifm-background-surface-color);
   border: 1px solid var(--ifm-color-emphasis-200);
   border-radius: 16px;
@@ -14,16 +11,9 @@
     0 12px 28px -18px rgb(0 0 0 / 0.25);
 }
 
-[data-theme="dark"] .panel {
-  --waited: var(--ifm-color-primary-darkest);
-  --took: var(--jspsych-orange-bright);
-  --stage: #0c120f;
-}
-
 .title {
   margin: 0;
   font-size: clamp(1.3rem, 1.15rem + 0.6vw, 1.55rem);
-  line-height: 1.2;
   letter-spacing: -0.01em;
 }
 
@@ -38,7 +28,7 @@
   display: block;
   width: 100%;
   padding: 10px 6px 4px;
-  background-color: var(--stage);
+  background-color: var(--ifm-background-color);
   border-radius: 12px 12px 0 0;
   fill: var(--ifm-color-content-secondary);
   font-size: 11.5px;
@@ -73,14 +63,14 @@
 
 .waited,
 .took {
-  fill: var(--waited);
-  stroke: var(--stage);
+  fill: var(--yes);
+  stroke: var(--ifm-background-color);
   stroke-width: 2;
   paint-order: stroke;
 }
 
 .took {
-  fill: var(--took);
+  fill: var(--no);
 }
 
 /* The question on the screen. */
@@ -98,17 +88,15 @@
   gap: 0.15rem 1.1rem;
   margin: 0;
   padding: 0.35rem 0.9rem 0.8rem;
-  background-color: var(--stage);
+  background-color: var(--ifm-background-color);
   color: var(--ifm-color-content-secondary);
   font-size: 0.78rem;
-  list-style: none;
 }
 
 .legend li {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  margin: 0;
 }
 
 .legend li::before {
@@ -117,14 +105,14 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background-color: var(--waited);
+  background-color: var(--yes);
 }
 
 .legend .keyTook::before {
   width: 9px;
   height: 9px;
   border-radius: 0;
-  background-color: var(--took);
+  background-color: var(--no);
   transform: rotate(45deg);
 }
 
@@ -140,8 +128,8 @@
   display: grid;
   place-items: center;
   min-height: 9rem;
-  padding: 0.9rem;
-  background-color: var(--stage);
+  padding: min(4.5vw, 0.9rem);
+  background-color: var(--ifm-background-color);
   border-top: 1px solid var(--ifm-color-emphasis-200);
   border-radius: 0 0 12px 12px;
 }
@@ -150,40 +138,9 @@
   width: 100%;
 }
 
-.start,
-.answer,
-.result button {
-  font: inherit;
-  font-weight: 600;
-  border-radius: 8px;
-  cursor: pointer;
-  transition:
-    transform 130ms ease,
-    background-color 130ms ease,
-    border-color 130ms ease;
-}
-
-.start {
-  padding: 0.75rem 1.5rem;
-  color: #fff;
-  background-color: var(--ifm-color-primary);
-  border: 1px solid var(--ifm-color-primary);
-  box-shadow: 0 8px 20px -10px var(--ifm-color-primary);
-}
-
-.start:hover {
-  background-color: var(--ifm-color-primary-dark);
-  transform: translateY(-1px);
-}
-
-[data-theme="dark"] .start {
-  color: #0c120f;
-}
-
 /* jsPsych's own style sheet is not loaded here, so its buttons are laid out from scratch. */
 .stage :global(#jspsych-html-button-response-btngroup) {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
 }
 
@@ -192,14 +149,18 @@
 }
 
 .answer {
-  width: 100%;
-  height: 100%;
   padding: 0.7rem 0.5rem;
   color: var(--ifm-color-content);
   background-color: var(--ifm-background-surface-color);
   border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 8px;
+  font: inherit;
   font-size: 0.95rem;
   font-weight: 500;
+  cursor: pointer;
+  transition:
+    transform 130ms ease,
+    border-color 130ms ease;
 }
 
 .answer b {
@@ -246,17 +207,6 @@
   font-weight: 600;
 }
 
-.result button {
-  padding: 0.45rem 1rem;
-  color: var(--ifm-color-primary);
-  background: none;
-  border: 1px solid var(--ifm-color-emphasis-300);
-}
-
-.result button:hover {
-  border-color: var(--ifm-color-primary);
-}
-
 .result a {
   font-weight: 600;
 }
@@ -269,6 +219,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .band,
+  .curve {
+    transition: d 700ms cubic-bezier(0.33, 1, 0.68, 1);
+  }
+
   .next circle:last-child {
     animation: ring 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
   }
@@ -284,7 +239,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .start:hover,
   .answer:hover {
     transform: none;
   }

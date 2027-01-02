@@ -17,8 +17,8 @@ needed. Do this at most two days before the first release, because an unused con
 1. `npm version X.Y.Z --no-git-tag-version` changes `package.json`; skip it if the version is already there.
    Write the same version in the README's addresses, `src/preload.js` and
    `demos/delay_discounting_tutorial/index.html`: a test fails until they agree.
-2. In [`CHANGELOG.md`](CHANGELOG.md), put the version and today's date in the heading, and add its link at the
-   end of the file.
+2. In [`CHANGELOG.md`](CHANGELOG.md), put the version and today's date in the heading, take out the sentences about
+   what is on npm or on the website already, and add the version's link at the end of the file.
 3. Run `npm run check`, commit, and `git tag vX.Y.Z`.
 4. `git push origin main && git push origin vX.Y.Z`, then watch **Actions**. If a check fails, nothing is published.
    Pushed together, the tag would start a release even if `main` is refused. The website changes when npm has the new

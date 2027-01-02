@@ -73,10 +73,7 @@ function simulate() {
         jsPsychRdk.prototype.simulate = function (trial, mode, options, on_load) {
           on_load();
           this.trial(jsPsych.getDisplayElement(), trial);
-          jsPsych.pluginAPI.pressKey(
-            jsPsych.randomization.sampleWithReplacement(trial.choices, 1)[0],
-            700,
-          );
+          jsPsych.pluginAPI.pressKey(trial.choices[0], 700); // half of these answers are right
         };
       const { run, simulate } = jsPsych; // simulate() calls this.run()
       jsPsych.run = async (timeline) => {

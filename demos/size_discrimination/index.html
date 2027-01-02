@@ -6,8 +6,36 @@
 <script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response@2.1.0"></script>
 <link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
 
+<!-- VS Code's Live Server adds its script here, and otherwise in the middle of the code below. -->
+<body></body>
+
 <script type="module">
   import { createADO } from "../../src/index.js"; // for your own page, see README.md
+
+  // The model in Stan: the built-in weber_dots, with a prior for sizes, because people see much
+  // smaller differences in size than in number.
+  const model = `
+    data {
+      int<lower=0> N;                      // number of trials
+      vector<lower=0>[N] blue;             // diameters
+      vector<lower=0>[N] orange;
+      array[N] int<lower=0, upper=1> y;    // 1 = correct
+    }
+    parameters {
+      real<lower=0> w;                     // Weber fraction: lower is sharper
+    }
+    transformed parameters {
+      vector[N] log_lik;                   // log probability of each response
+      for (n in 1:N) {
+        real z = abs(blue[n] - orange[n]) / (w * hypot(blue[n], orange[n]));
+        // Correct has the chance Phi(z): lcdf is its logarithm, and lccdf that of 1 - Phi(z).
+        log_lik[n] = y[n] == 1 ? std_normal_lcdf(z |) : std_normal_lccdf(z |);
+      }
+    }
+    model {
+      w ~ lognormal(log(0.05), 0.7);
+      target += sum(log_lik);
+    }`;
 
   const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
 
@@ -16,7 +44,7 @@
   // For each trial, ADO picks one of the most informative of these designs.
   // Equal sizes teach nothing and never come up.
   const ado = createADO(jsPsych, {
-    model: "model.stan", // a file next to this one, so the page needs a web server
+    model: model,
     designs: { blue: diameters, orange: diameters },
     stop: { trials: 24 },
   });

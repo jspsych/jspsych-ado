@@ -29,7 +29,7 @@ export async function compile(code) {
       engine.sample({
         mir,
         data: json(data),
-        predict: questions && { data: questions.map(json), output: "log_lik", density },
+        predict: questions && { data: questions.map(json), density },
         starts: starts.filter((_, j) => j % chains === i),
         chainId: i + 1,
         signal,

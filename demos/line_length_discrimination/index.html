@@ -5,16 +5,43 @@
 <script src="https://unpkg.com/jspsych@8.5.0"></script>
 <script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
 <link href="https://unpkg.com/jspsych@8.5.0/css/jspsych.css" rel="stylesheet" />
-<link href="task.css" rel="stylesheet" />
 
 <script type="module">
   import { createADO } from "../../src/index.js"; // for your own page, see README.md
+
+  // The model in Stan: a softmax over the evidence for each line plus position biases.
+  const model = `
+    data {
+      int<lower=0> N;                                // number of trials
+      vector[N] delta;                               // how much longer the target is, in pixels
+      array[N] int<lower=0, upper=2> target_index;   // which line is the target
+      array[N] int<lower=0, upper=2> y;              // which line was chosen
+    }
+    parameters {
+      real<lower=0> sensitivity;                     // to 4 pixels, which are 2% of the other lines
+      real bias_b;                                   // how much B is preferred to A
+      real bias_c;                                   // how much C is preferred to A
+    }
+    transformed parameters {
+      vector[N] log_lik;                             // log probability of each choice
+      for (n in 1:N) {
+        vector[3] utility = [0, bias_b, bias_c]';                    // ' makes a column of it
+        utility[target_index[n] + 1] += sensitivity * delta[n] / 4;  // Stan counts from 1
+        log_lik[n] = categorical_logit_lpmf(y[n] + 1 | utility);
+      }
+    }
+    model {
+      sensitivity ~ lognormal(0, 0.5);
+      bias_b ~ normal(0, 0.5);
+      bias_c ~ normal(0, 0.5);
+      target += sum(log_lik);
+    }`;
 
   const jsPsych = initJsPsych({ on_finish: () => jsPsych.data.displayData() });
 
   // For each trial, ADO picks one of the most informative of these designs.
   const ado = createADO(jsPsych, {
-    model: "model.stan", // a file next to this one, so the page needs a web server
+    model: model,
     designs: {
       delta: [1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20], // one line is this many pixels longer
       target_index: [0, 1, 2], // which line that is
@@ -43,7 +70,11 @@
       if (i === ado.design.target_index) {
         width = 200 + ado.design.delta;
       }
-      return `<button class="line">${label}<span style="width: ${width}px"></span></button>`;
+      return `<button class="jspsych-btn"
+          style="width: min(480px, 92vw); height: 84px; margin: 6px 0">
+        ${label}<br />
+        <span style="display: inline-block; width: ${width}px; border-top: 12px solid"></span>
+      </button>`;
     },
     on_finish: (data) => ado.update(data.response), // the number of the line: 0, 1, or 2
   };

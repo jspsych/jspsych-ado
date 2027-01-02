@@ -1,8 +1,20 @@
-// Runs the engine's browser worker in plain Node: a thread, plus the worker globals that the engine uses.
+// Runs createADO() in plain Node: something in the place of jsPsych, and the engine's browser worker as a thread, with
+// the worker globals that the engine uses.
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { runInThisContext } from "node:vm";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
+
+/** jsPsych with these data. A row that is added later belongs to the trial that is running. */
+export const jsPsych = (rows = []) => ({
+  adaptive: {},
+  version: () => "8.5.0",
+  getInitSettings: () => ({}),
+  getStartTime: () => rows.length > 0, // also after the experiment
+  abortExperiment: () => assert.ok(rows.length > 0, "no experiment to end"),
+  data: { getLastTrialData: () => ({ values: () => rows.slice(-1) }) },
+});
 
 if (isMainThread) {
   globalThis.origin = "null"; // that of a file: address

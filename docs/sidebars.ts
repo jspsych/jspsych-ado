@@ -7,7 +7,6 @@ const sidebars: SidebarsConfig = {
     "guides/response-times",
     "guides/recipes",
     "guides/browsers-and-hosting",
-    "guides/moving-from-0.3",
   ],
   reference: ["reference/create-ado", "reference/data", "reference/models"],
 };
