@@ -14,7 +14,6 @@
 .title {
   margin: 0;
   font-size: clamp(1.3rem, 1.15rem + 0.6vw, 1.55rem);
-  line-height: 1.2;
   letter-spacing: -0.01em;
 }
 
@@ -92,14 +91,12 @@
   background-color: var(--ifm-background-color);
   color: var(--ifm-color-content-secondary);
   font-size: 0.78rem;
-  list-style: none;
 }
 
 .legend li {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  margin: 0;
 }
 
 .legend li::before {
@@ -170,7 +167,6 @@
 /* jsPsych's own style sheet is not loaded here, so its buttons are laid out from scratch. */
 .stage :global(#jspsych-html-button-response-btngroup) {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
 }
 
@@ -179,8 +175,6 @@
 }
 
 .answer {
-  width: 100%;
-  height: 100%;
   padding: 0.7rem 0.5rem;
   color: var(--ifm-color-content);
   background-color: var(--ifm-background-surface-color);

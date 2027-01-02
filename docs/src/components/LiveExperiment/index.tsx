@@ -93,7 +93,7 @@ export default function LiveExperiment(): React.ReactElement {
 
   const [most, value, least] = belief.map((log_k) => worth(log_k, 30));
   return (
-    <figure className={styles.panel} data-phase={phase}>
+    <figure className={styles.panel}>
       <figcaption>
         <h2 className={styles.title}>What is $80 later worth to you today?</h2>
         <p className={styles.lead}>
@@ -104,7 +104,7 @@ export default function LiveExperiment(): React.ReactElement {
       <ValueChart belief={belief} answers={answers} next={next} />
       <ul className={styles.legend}>
         <li className={styles.keyValue}>your value, with an 80% range</li>
-        <li className={styles.keyWaited}>you waited</li>
+        <li>you waited</li>
         <li className={styles.keyTook}>you did not</li>
       </ul>
       <div className={styles.stage} aria-live="polite">
