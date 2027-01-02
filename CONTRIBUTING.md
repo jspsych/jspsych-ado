@@ -37,7 +37,7 @@ A task is not a part of the package: it is an ordinary jsPsych timeline, so a ne
    tasks can use it.
 2. People read the demos to learn and to copy. So write one named object for each screen, in the order of the session,
    with plain lists and `if`, and leave out what the task does not need.
-3. Add a row to `demos/README.md`, and a card to `docs/src/components/Demos/index.tsx`.
+3. Add a card to `docs/src/components/Demos/index.tsx`.
 4. Run `npm test`. It opens every demo in a browser and lets jsPsych's simulation answer it. For yours alone:
    `node --test --test-name-pattern="<name>" tests/browser.test.mjs`
 
