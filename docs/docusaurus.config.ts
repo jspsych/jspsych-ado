@@ -1,6 +1,5 @@
 import { cpSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { Config } from "@docusaurus/types";
 import { defineJspsychConfig } from "@jspsych/docusaurus-preset";
 import { themes } from "prism-react-renderer";
 import rehypeKatex from "rehype-katex";
@@ -43,13 +42,10 @@ const codeTheme = (theme: object) =>
     JSON.stringify(theme).replace(/#\w{6}|rgb\(.+?\)/g, (color) => readable[color] ?? color),
   );
 
-const config: Config = defineJspsychConfig({
+export default defineJspsychConfig({
   title: "jspsych-ado",
-  tagline: "Adaptive experiments that run entirely in the browser",
   url: "https://jspsych.github.io",
   baseUrl,
-  organizationName: "jspsych",
-  projectName: "jspsych-ado",
   githubUrl: github,
   favicon: "img/mark.svg",
   customCss: "./src/site.css",
@@ -119,11 +115,7 @@ const config: Config = defineJspsychConfig({
           .replace("%QUICK_START%", () => read("README.md").match(/```html\n[^]*?```/)![0])
           .replace("%CHANGES%", () =>
             read("CHANGELOG.md")
-              .split("\n## [0.4.0]")[1]
-              .split("\n## [")[0]
-              .split("\n")
-              .slice(1)
-              .join("\n")
+              .match(/\n## \[0\.4\.0\].*\n([^]*?)\n## \[/)![1]
               .replaceAll("### ", "## "),
           )
           .replace(/%MODEL (.+?)%/g, (_, path) =>
@@ -142,5 +134,3 @@ const config: Config = defineJspsychConfig({
     },
   },
 });
-
-export default config;
