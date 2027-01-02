@@ -8,65 +8,18 @@ description: The columns that jspsych-ado adds to the data of each trial.
 `ado.update()` saves these columns in the row of the trial that calls it, next to what the plugin saves, such as `rt`
 and `response`:
 
-| Column                          | Meaning                                                                                                                                   |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `r_ss`, `t_ll`, ...             | The design, one column for each variable, under your own names.                                                                           |
-| `ado_trial`                     | The number of the trial in this procedure, from 1.                                                                                        |
-| `ado_response`                  | The value of `y` that the model received, or `null` if there was no response.                                                             |
-| `ado_information`               | How much the design was expected to teach you: the [mutual information](/guides/how-it-works#2-each-possible-question-is-rated), in nats. |
-| `post_mean_k`, `post_sd_k`, ... | The posterior mean and standard deviation of each parameter after this trial.                                                             |
-| `ado_rhat`                      | The largest R-hat of all parameters. Near 1 is good: Stan's separate runs (chains) agree.                                                 |
-| `ado_label`                     | The label of the procedure, if you gave it one.                                                                                           |
-| `ado_error`                     | What went wrong, if anything did. That trial taught nothing.                                                                              |
+| Column                          | Meaning                                                                                                                                   | Example      |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `r_ss`, `t_ll`, ...             | The design, one column for each variable, under your own names.                                                                           | 45, 30       |
+| `ado_trial`                     | The number of the trial in this procedure, from 1.                                                                                        | 1            |
+| `ado_response`                  | The value of `y` that the model received, or `null` if there was no response.                                                             | 0            |
+| `ado_information`               | How much the design was expected to teach you: the [mutual information](/guides/how-it-works#2-each-possible-question-is-rated), in nats. | 0.501        |
+| `post_mean_k`, `post_sd_k`, ... | The posterior mean and standard deviation of each parameter after this trial.                                                             | 0.307, 0.952 |
+| `ado_rhat`                      | The largest R-hat of all parameters. Near 1 is good: Stan's separate runs (chains) agree.                                                 | 1.012        |
+| `ado_label`                     | The label of the procedure, if you gave it one.                                                                                           | "main"       |
+| `ado_error`                     | What went wrong, if anything did. That trial taught nothing.                                                                              |              |
 
 `ado.preload()` adds a row of its own, with the `trial_type` `ado-preload`.
-
-## An example
-
-The first two adaptive trials of a simulated participant, without the columns that jsPsych adds to every trial:
-
-```json
-[
-  {
-    "stimulus": "$45 now, or $80 in 30 days?",
-    "response": 0,
-    "t_ss": 0,
-    "t_ll": 30,
-    "r_ss": 45,
-    "r_ll": 80,
-    "ado_trial": 1,
-    "ado_response": 0,
-    "ado_information": 0.501,
-    "post_mean_k": 0.307,
-    "post_sd_k": 0.952,
-    "post_mean_tau": 1.035,
-    "post_sd_tau": 2.356,
-    "post_mean_log_k": -2.353,
-    "post_sd_log_k": 1.434,
-    "ado_rhat": 1.012
-  },
-  {
-    "stimulus": "$25 now, or $80 in 30 days?",
-    "response": 1,
-    "t_ss": 0,
-    "t_ll": 30,
-    "r_ss": 25,
-    "r_ll": 80,
-    "ado_trial": 2,
-    "ado_response": 1,
-    "ado_information": 0.428,
-    "post_mean_k": 0.061,
-    "post_sd_k": 0.107,
-    "post_mean_tau": 0.985,
-    "post_sd_tau": 2.034,
-    "post_mean_log_k": -3.173,
-    "post_sd_log_k": 0.821,
-    "ado_rhat": 1.022
-  }
-]
-```
-
-(The numbers are rounded here. The file has all digits.)
 
 ## How to read the columns
 
