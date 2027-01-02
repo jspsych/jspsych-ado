@@ -6,9 +6,9 @@
 
 ## Reporting a vulnerability
 
-Please **do not** open a public issue for a security vulnerability.
-
-Instead, report it privately via GitHub's [private vulnerability reporting](https://github.com/jspsych/jspsych-ado/security/advisories/new) (the **Security → Report a vulnerability** tab on this repository). We will acknowledge your report and work with you on a fix and coordinated disclosure.
+Please **do not** open a public issue for a security vulnerability. Report it privately, as
+[jsPsych's security policy](https://github.com/jspsych/jsPsych/blob/main/SECURITY.md#reporting-a-vulnerability) describes,
+and say that it is about `jspsych-ado`.
 
 For non-sensitive bugs, use the [issue tracker](https://github.com/jspsych/jspsych-ado/issues).
 
