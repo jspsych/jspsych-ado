@@ -1,6 +1,5 @@
 import { cpSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { Config } from "@docusaurus/types";
 import { defineJspsychConfig } from "@jspsych/docusaurus-preset";
 import { themes } from "prism-react-renderer";
 import rehypeKatex from "rehype-katex";
@@ -43,13 +42,10 @@ const codeTheme = (theme: object) =>
     JSON.stringify(theme).replace(/#\w{6}|rgb\(.+?\)/g, (color) => readable[color] ?? color),
   );
 
-const config: Config = defineJspsychConfig({
+export default defineJspsychConfig({
   title: "jspsych-ado",
-  tagline: "Adaptive experiments that run entirely in the browser",
   url: "https://jspsych.github.io",
   baseUrl,
-  organizationName: "jspsych",
-  projectName: "jspsych-ado",
   githubUrl: github,
   favicon: "img/mark.svg",
   customCss: "./src/site.css",
@@ -64,6 +60,7 @@ const config: Config = defineJspsychConfig({
   },
   navbar: {
     title: "jspsych-ado",
+    logo: { src: "img/mark.svg", style: { width: "2.1rem", padding: "0.2rem 0" } },
     items: [
       { to: "/getting-started", label: "Getting started", position: "left" },
       { to: "/demos", label: "Demos", position: "left" },
@@ -110,22 +107,13 @@ const config: Config = defineJspsychConfig({
     trailingSlash: true,
     stylesheets: [`${baseUrl}katex/katex.min.css`],
     // What the repository already says is not written again: in the pages, %VERSION% is the version of the package,
-    // %QUICK_START% the example of the README, which the tests run, %CHANGES% what is new in 0.4, %FILE path% a file, and
-    // %MODEL path% the Stan program in a demo.
+    // %QUICK_START% the example of the README, which the tests run, %FILE path% a file, and %MODEL path% the Stan program
+    // in a demo.
     markdown: {
       preprocessor: ({ fileContent }) =>
         fileContent
           .replaceAll("%VERSION%", version)
           .replace("%QUICK_START%", () => read("README.md").match(/```html\n[^]*?```/)![0])
-          .replace("%CHANGES%", () =>
-            read("CHANGELOG.md")
-              .split("\n## [0.4.0]")[1]
-              .split("\n## [")[0]
-              .split("\n")
-              .slice(1)
-              .join("\n")
-              .replaceAll("### ", "## "),
-          )
           .replace(/%MODEL (.+?)%/g, (_, path) =>
             read(path)
               .match(/const model = `\n([^`]+)`/)![1]
@@ -142,5 +130,3 @@ const config: Config = defineJspsychConfig({
     },
   },
 });
-
-export default config;

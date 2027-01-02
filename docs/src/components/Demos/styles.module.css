@@ -63,8 +63,6 @@
   font-weight: 600;
 }
 
-/* --- The drawings ---------------------------------------------------------- */
-
 .green {
   fill: var(--ifm-color-primary);
 }
@@ -80,8 +78,6 @@
   stroke-width: 3;
 }
 
-.outline,
-.track,
 .thin {
   fill: none;
   stroke: var(--ifm-color-emphasis-400);
@@ -109,11 +105,6 @@
 .chance {
   stroke: var(--ifm-color-primary);
   stroke-dasharray: 25 75;
-}
-
-.wash {
-  fill: var(--ifm-color-primary);
-  fill-opacity: 0.15;
 }
 
 .line {

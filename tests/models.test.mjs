@@ -112,7 +112,8 @@ test("options that each can be chosen only once", async () => {
 });
 
 for (const [file, { truth, trials, posterior, predictions }] of Object.entries(reference)) {
-  const code = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  const code = text.match(/const model = `([^`]+)`/)?.[1] ?? text; // a demo has it in its page
   const variables = Object.keys(trials[0].design);
 
   test(`${file}: predictions at known parameters`, () => {

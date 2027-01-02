@@ -5,20 +5,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createADO, models } from "../src/index.js";
 import { summarize } from "../src/information.js";
-import "./node_worker.mjs";
+import { jsPsych } from "./node_worker.mjs";
 
 const warnings = [];
 console.warn = (text) => warnings.push(text);
-
-/** jsPsych with these data. A row that is added later belongs to the trial that is running. */
-const jsPsych = (rows = []) => ({
-  adaptive: {},
-  version: () => "8.5.0",
-  getInitSettings: () => ({}),
-  getStartTime: () => rows.length > 0, // also after the experiment
-  abortExperiment: () => assert.ok(rows.length > 0, "no experiment to end"),
-  data: { getLastTrialData: () => ({ values: () => rows.slice(-1) }) },
-});
 
 const each = (logit) => `for (n in 1:N) log_lik[n] = bernoulli_logit_lpmf(y[n] | ${logit});`;
 const PRIORS = "a ~ std_normal(); b ~ std_normal();";
@@ -242,9 +232,10 @@ test("what counts as a response", async () => {
     [range, null, Math.log(null), null],
   ]) {
     const rows = [];
-    const ado = await start(options, rows);
+    const ado = await start({ ...options, stop: { trials: 1 } }, rows);
     rows.push({ rt });
     await ado.update(given);
+    assert.ok(ado.done); // the trial counts, also if nobody responded
     if (counts instanceof RegExp) assert.match(rows[0].ado_error, counts);
     else {
       const { response, error } = ado.history[0];
@@ -427,8 +418,11 @@ test("another browser repeats a run, although its exp() and log() differ in the 
 test("the browser asks whether an author has changed their model file", async (t) => {
   const { mock } = t.mock.method(globalThis, "fetch", async () => new Response(program()));
   for (const model of ["my_model.stan", models.hyperbolic]) await start({ model });
-  const asked = mock.calls.map(({ arguments: [, options] }) => options.cache);
-  assert.deepEqual(asked, ["no-cache", "default"]);
+  const asked = mock.calls.map(({ arguments: [address, { cache }] }) => [address, cache]);
+  assert.deepEqual(asked, [
+    ["my_model.stan", "no-cache"], // as it is, so relative to the page
+    [models.hyperbolic, "default"],
+  ]);
 });
 
 test("a simulated participant learns from the trials so far", async () => {
@@ -447,11 +441,13 @@ test("a simulated participant learns from the trials so far", async () => {
 test("a simulated number has the model's noise, although the `steps` are wider", async () => {
   const model = program(number("normal_lpdf(y[n] | a + b * x[n], 0.05)"));
   const ado = await start({ model, responses: RANGE });
-  const answer = ado.simulate({ a: 0, b: 0 });
+  const answer = ado.simulate({ a: 0, b: 0 }, (y) => ({ rt: Math.round(1000 * y) }));
+  const seconds = () => answer().data.rt / 1000;
   await ado.ready(true);
-  const { sd } = summarize([Float64Array.from({ length: 4000 }, () => answer().data.response)]);
+  const { sd } = summarize([Float64Array.from({ length: 4000 }, seconds)]);
   assert.ok(Math.abs(sd - 0.05) < 0.003, `${sd}`);
   assert.match(warnings.pop(), /`steps` that are not much larger than the noise/);
+  await ado.update(seconds()); // not exactly what was drawn, because it is rounded
 });
 
 test("mistakes in the use of simulate()", async () => {

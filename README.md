@@ -216,7 +216,7 @@ Below the experiment, 100 dots for each parameter show where its value probably 
 
 [Browsers and hosting](https://jspsych.github.io/jspsych-ado/guides/browsers-and-hosting) has the details, also for older versions of Vite, esbuild and Rollup, JATOS, and sites with a Content-Security-Policy.
 
-Complete experiments are in [`demos/`](demos/). Coming from version 0.3? The [changelog](CHANGELOG.md) shows what replaces what.
+Complete experiments are in [`demos/`](demos/).
 
 ## License
 

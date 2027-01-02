@@ -3,15 +3,14 @@ import data from "./data.json"; // from scripts/precision.mjs
 import styles from "./styles.module.css";
 
 const TRIALS = data.random.length;
+const last = data.random[TRIALS - 1];
 // The first adaptive trial that is as precise as all random ones.
-const enough = 1 + data.adaptive.findIndex((error) => error <= data.random[TRIALS - 1]);
+const enough = 1 + data.adaptive.findIndex((error) => error <= last);
 
 const x = (trial: number) => 40 + (trial - 1) * (500 / (TRIALS - 1));
 const y = (dollars: number) => 250 - dollars * 14.5;
 const line = (errors: number[]) =>
-  errors
-    .map((error, i) => `${i ? "L" : "M"}${x(i + 1).toFixed(1)} ${y(error).toFixed(1)}`)
-    .join("");
+  errors.map((error, i) => `${x(i + 1).toFixed(1)},${y(error).toFixed(1)}`).join(" ");
 const dollars = (value: number) => `$${value.toFixed(2)}`;
 
 /** How far the estimates of simulated participants are off after each question. */
@@ -45,19 +44,11 @@ export default function PrecisionChart(): React.ReactElement {
             {value}
           </text>
         ))}
-        <path
-          className={styles.same}
-          d={`M${x(enough)} ${y(data.random[TRIALS - 1])}H${x(TRIALS)}`}
-        />
-        <path className={styles.random} d={line(data.random)} pathLength="1" />
-        <path className={styles.adaptive} d={line(data.adaptive)} pathLength="1" />
+        <path className={styles.same} d={`M${x(enough)} ${y(last)}H${x(TRIALS)}`} />
+        <polyline className={styles.random} points={line(data.random)} pathLength="1" />
+        <polyline className={styles.adaptive} points={line(data.adaptive)} pathLength="1" />
         <circle className={styles.end} cx={x(enough)} cy={y(data.adaptive[enough - 1])} r="5.5" />
-        <circle
-          className={styles.endRandom}
-          cx={x(TRIALS)}
-          cy={y(data.random[TRIALS - 1])}
-          r="5.5"
-        />
+        <circle className={styles.endRandom} cx={x(TRIALS)} cy={y(last)} r="5.5" />
         <text className={styles.name} x={x(9)} y={y(8)}>
           random questions
         </text>
