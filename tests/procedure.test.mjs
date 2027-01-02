@@ -804,6 +804,7 @@ refused(
 test("refused: mistakes in the options", async () => {
   const HUGE = { min: 0, max: 5000, step: 1 };
   assert.throws(() => createADO({ model: "" }), /must be what initJsPsych\(\) returned/);
+  assert.throws(() => createADO(jsPsych()), /the second argument must be \{ model: /);
   assert.throws(
     () => createADO({ version: () => "8.3.0" }, {}),
     /needs jsPsych 8\.4 .* has 8\.3\.0/,
@@ -811,6 +812,7 @@ test("refused: mistakes in the options", async () => {
   for (const [options, message] of [
     [{ n_trials: 40 }, /no option n_trials/],
     [{ sampler: { num_warmup: 50 } }, /no option sampler\.num_warmup/],
+    [{ sampler: 500 }, /`sampler` must be \{ chains: /],
     [{ stop: { trials: 9, sds: { b: 0.1 } } }, /no option stop\.sds/],
     [{ responses: { ...RANGE, step: 50 } }, /no option responses\.step/],
     [{ model: undefined }, /`model` must be/],

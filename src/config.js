@@ -17,7 +17,8 @@ export function checkConfig(jsPsych, config) {
     if (!ok) throw new Error(`createADO: ${message}`);
   };
   const only = (path, object, known = OPTIONS[path]) => {
-    need(Object(object) === object, `\`${path.slice(0, -1)}\` must be { ${known[0]}: ... }.`);
+    const what = path ? `\`${path.slice(0, -1)}\`` : "the second argument";
+    need(Object(object) === object, `${what} must be { ${known[0]}: ... }.`);
     for (const name of Object.keys(object))
       need(known.includes(name), `there is no option ${path}${name}; use ${known.join(", ")}.`);
   };

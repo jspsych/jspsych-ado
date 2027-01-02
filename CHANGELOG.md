@@ -6,9 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 While the package is pre-1.0, minor versions may include breaking changes.
 
-## [Unreleased]
+## Unreleased
 
-Only the demos have changed. They are not in the npm package, and the website already has the new versions.
+In the next version on npm:
+
+- Fixed: the message of `createADO()` without options did not say what is missing.
+
+Only in the demos. They are not in the npm package, and the website already has the new versions:
 
 - Fixed in `delay_discounting` and `line_length_discrimination`: on a touch screen, the next question arrived with an
   option that looked chosen.
