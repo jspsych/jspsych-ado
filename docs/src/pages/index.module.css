@@ -48,6 +48,10 @@
 }
 
 .copy p {
+  /* The dots are fainter behind small text. */
+  --veil: color-mix(in srgb, var(--ifm-background-color) 65%, transparent);
+  background-color: var(--veil);
+  box-shadow: 0 0 0.9rem 0.6rem var(--veil);
   margin: 1.35rem 0 0;
   max-width: 50ch;
   color: var(--ifm-color-content-secondary);
@@ -65,13 +69,6 @@
   .copy h1 {
     max-width: 20ch;
   }
-}
-
-/* The dots are fainter behind small text. */
-.copy p {
-  --veil: color-mix(in srgb, var(--ifm-background-color) 65%, transparent);
-  background-color: var(--veil);
-  box-shadow: 0 0 0.9rem 0.6rem var(--veil);
 }
 
 .actions {
@@ -101,8 +98,6 @@
   text-underline-offset: 0.2em;
   cursor: pointer;
 }
-
-/* --- Buttons --------------------------------------------------------------- */
 
 .primary,
 .secondary,
@@ -141,8 +136,6 @@
   text-decoration: none;
 }
 
-/* --- Sections -------------------------------------------------------------- */
-
 .section,
 .tinted {
   padding: clamp(3.25rem, 2rem + 5vw, 5.5rem) 0;
@@ -180,8 +173,7 @@
   margin-top: 1.75rem;
 }
 
-/* --- The Stan logo, as its owner asks: unchanged, linked, smaller than our own, and with the notice. --- */
-
+/* The Stan logo, as its owner asks: unchanged, linked, smaller than our own, and with the notice. */
 .stan {
   display: flex;
   gap: 1.25rem;
@@ -220,10 +212,6 @@
   min-width: 0;
 }
 
-.code :global(.theme-code-block) {
-  margin-bottom: 0;
-}
-
 .code :global(.tabs__item) {
   outline-offset: -2px;
 }
@@ -231,12 +219,6 @@
 .code :global(pre) {
   font-size: 0.82rem;
 }
-
-.code :global(.margin-top--md) {
-  margin-top: 0.75rem !important;
-}
-
-/* --- What you need, and the models ----------------------------------------- */
 
 .facts dl {
   margin: 1.5rem 0 0;
@@ -258,8 +240,6 @@
 .facts p {
   margin-top: 1.35rem;
 }
-
-/* --- The last band --------------------------------------------------------- */
 
 .band {
   position: relative;
