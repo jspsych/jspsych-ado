@@ -161,15 +161,11 @@
 .figure .start {
   display: block;
   padding-block: 0.6rem;
-  color: #fff;
+  color: var(--ifm-background-color);
   background-color: var(--ifm-color-primary);
   border-color: var(--ifm-color-primary);
   font-weight: 600;
   text-align: center;
-}
-
-[data-theme="dark"] .figure .start {
-  color: #0c120f;
 }
 
 /* It has the focus only so that the next key press continues from here. */

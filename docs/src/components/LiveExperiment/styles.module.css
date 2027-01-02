@@ -1,6 +1,5 @@
 /* The panel, buttons and motion follow the live experiment on the jsPsych home page. */
 .panel {
-  --stage: #fcfefd;
   max-width: 38rem;
   margin: 0;
   padding: clamp(1.1rem, 0.8rem + 1.4vw, 1.75rem);
@@ -10,10 +9,6 @@
   box-shadow:
     0 1px 2px rgb(0 0 0 / 0.04),
     0 12px 28px -18px rgb(0 0 0 / 0.25);
-}
-
-[data-theme="dark"] .panel {
-  --stage: #0c120f;
 }
 
 .title {
@@ -34,7 +29,7 @@
   display: block;
   width: 100%;
   padding: 10px 6px 4px;
-  background-color: var(--stage);
+  background-color: var(--ifm-background-color);
   border-radius: 12px 12px 0 0;
   fill: var(--ifm-color-content-secondary);
   font-size: 11.5px;
@@ -70,7 +65,7 @@
 .waited,
 .took {
   fill: var(--yes);
-  stroke: var(--stage);
+  stroke: var(--ifm-background-color);
   stroke-width: 2;
   paint-order: stroke;
 }
@@ -94,7 +89,7 @@
   gap: 0.15rem 1.1rem;
   margin: 0;
   padding: 0.35rem 0.9rem 0.8rem;
-  background-color: var(--stage);
+  background-color: var(--ifm-background-color);
   color: var(--ifm-color-content-secondary);
   font-size: 0.78rem;
   list-style: none;
@@ -137,7 +132,7 @@
   place-items: center;
   min-height: 9rem;
   padding: 0.9rem;
-  background-color: var(--stage);
+  background-color: var(--ifm-background-color);
   border-top: 1px solid var(--ifm-color-emphasis-200);
   border-radius: 0 0 12px 12px;
 }
@@ -161,7 +156,7 @@
 
 .start {
   padding: 0.75rem 1.5rem;
-  color: #fff;
+  color: var(--ifm-background-color);
   background-color: var(--ifm-color-primary);
   border: 1px solid var(--ifm-color-primary);
   box-shadow: 0 8px 20px -10px var(--ifm-color-primary);
@@ -170,10 +165,6 @@
 .start:hover {
   background-color: var(--ifm-color-primary-dark);
   transform: translateY(-1px);
-}
-
-[data-theme="dark"] .start {
-  color: #0c120f;
 }
 
 /* jsPsych's own style sheet is not loaded here, so its buttons are laid out from scratch. */

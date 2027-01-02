@@ -119,18 +119,13 @@
 }
 
 .primary {
-  color: #fff;
+  color: var(--ifm-background-color);
   background-color: var(--ifm-color-primary);
   box-shadow: 0 10px 24px -12px var(--ifm-color-primary);
 }
 
-[data-theme="dark"] .primary {
-  color: #0c120f;
-}
-
 .primary:hover,
 .onBand:hover {
-  color: #fff;
   background-color: var(--ifm-color-primary-dark);
   text-decoration: none;
   transform: translateY(-2px);
@@ -298,7 +293,6 @@
 }
 
 .onBand:hover {
-  color: #00683e;
   background-color: #e6f4ec;
 }
 
