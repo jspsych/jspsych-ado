@@ -97,4 +97,5 @@ seed may change slightly, so name the new version in the changelog too.
 
 ## Code of Conduct
 
-This project adheres to the [Contributor Covenant](CODE_OF_CONDUCT.md). By participating, you are expected to uphold it, maintaining a respectful, inclusive, and professional environment.
+jsPsych's [code of conduct](https://github.com/jspsych/jsPsych/blob/main/code-of-conduct.md) covers this repository, too.
+It says whom to write to if something happens.
