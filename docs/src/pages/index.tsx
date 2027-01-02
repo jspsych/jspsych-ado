@@ -223,7 +223,7 @@ export default function Home(): React.ReactElement {
         </section>
 
         <section className={styles.band}>
-          <QuestionField className={styles.bandField} from={0.6} to={0.98} paused={paused} />
+          <QuestionField from={0.6} to={0.98} paused={paused} />
           <div className={styles.column}>
             <h2>Run your first adaptive experiment</h2>
             <p>Copy one HTML file, open it in your browser, and answer the first question.</p>

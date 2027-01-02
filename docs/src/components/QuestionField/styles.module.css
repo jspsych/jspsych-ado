@@ -10,7 +10,7 @@
   pointer-events: none;
 }
 
-[data-theme="dark"] .field {
+:where([data-theme="dark"]) .field {
   color: rgb(50 187 100 / 0.17);
   accent-color: rgb(255 156 59 / 0.7);
 }

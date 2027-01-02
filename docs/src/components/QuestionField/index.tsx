@@ -1,5 +1,4 @@
 import React, { useEffect, useRef } from "react";
-import clsx from "clsx";
 import { useColorMode } from "@docusaurus/theme-common";
 import styles from "./styles.module.css";
 
@@ -36,12 +35,10 @@ const oneOf = <T,>(list: T[]) => list[Math.floor(list.length * Math.random())];
  * part of the width `to` another, where nothing covers them.
  */
 export default function QuestionField({
-  className,
   from,
   to,
   paused,
 }: {
-  className?: string;
   from: number;
   to: number;
   paused: boolean;
@@ -63,7 +60,6 @@ export default function QuestionField({
     let asked: Dot | undefined;
     let started = 0;
     let frame = 0;
-    let timer = 0;
 
     /** The mutual information of a response and the discount rate. */
     const information = (dot: Dot) => {
@@ -98,6 +94,10 @@ export default function QuestionField({
     };
 
     const draw = (time: number) => {
+      if (!still && time - started > TURN) {
+        ask();
+        started = time;
+      }
       const past = time - started;
       context.clearRect(0, 0, canvas.width, canvas.height);
       context.fillStyle = green;
@@ -118,23 +118,11 @@ export default function QuestionField({
         context.fill();
         context.restore();
       }
-      if (!still && past < TURN - 100) frame = requestAnimationFrame(draw);
-    };
-
-    const stop = () => {
-      clearTimeout(timer);
-      cancelAnimationFrame(frame);
-    };
-    const turn = () => {
-      stop();
-      ask();
-      started = performance.now();
-      frame = requestAnimationFrame(draw);
-      timer = window.setTimeout(turn, TURN);
+      if (!still) frame = requestAnimationFrame(draw);
     };
 
     const start = () => {
-      stop();
+      cancelAnimationFrame(frame);
       const { clientWidth: width, clientHeight: height } = canvas;
       if (!width || !height) return; // not laid out yet: the observer will call again
       const ratio = Math.min(2, devicePixelRatio);
@@ -154,10 +142,9 @@ export default function QuestionField({
       [weights, count, asked] = [PRIOR, 0, undefined];
       resize();
       if (still) for (let i = 0; i < 3; i++) ask();
-      else for (const dot of dots) dot.before = dot.size;
-      started = still ? -600 : -Infinity; // still: the moment in which the third question is asked
-      draw(0);
-      if (!still) timer = window.setTimeout(turn, 1200);
+      // The first question comes after 1.2 s. If nothing moves: the moment in which the third one is asked.
+      started = performance.now() - (still ? 600 : TURN - 1200);
+      draw(performance.now());
     };
 
     const size = new ResizeObserver(start);
@@ -165,16 +152,16 @@ export default function QuestionField({
       if (isIntersecting) size.observe(canvas);
       else {
         size.disconnect();
-        stop();
+        cancelAnimationFrame(frame);
       }
     });
     visibility.observe(canvas);
     return () => {
       visibility.disconnect();
       size.disconnect();
-      stop();
+      cancelAnimationFrame(frame);
     };
   }, [colorMode, from, to, paused]);
 
-  return <canvas ref={ref} className={clsx(styles.field, className)} aria-hidden />;
+  return <canvas ref={ref} className={styles.field} aria-hidden />;
 }

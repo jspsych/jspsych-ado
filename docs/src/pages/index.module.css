@@ -260,7 +260,7 @@
   font-size: 1.1rem;
 }
 
-.band .bandField {
+.band canvas {
   color: rgb(50 187 100 / 0.45);
   accent-color: #f18426;
   mask-image: linear-gradient(100deg, transparent 25%, #000 65%);
