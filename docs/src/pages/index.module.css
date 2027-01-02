@@ -12,7 +12,7 @@
   position: relative;
   max-width: 1180px;
   margin: 0 auto;
-  padding: 0 1.5rem;
+  padding: 0 min(7.5vw, 1.5rem);
 }
 
 .heroColumns,
@@ -190,6 +190,7 @@
 
 .facts dt {
   margin-top: 1.1rem;
+  overflow-wrap: anywhere; /* or a long name is wider than a phone with large letters */
   font-size: 1.05rem;
   font-weight: 600;
 }

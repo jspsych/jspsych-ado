@@ -2,7 +2,7 @@
 .panel {
   max-width: 38rem;
   margin: 0;
-  padding: clamp(1.1rem, 0.8rem + 1.4vw, 1.75rem);
+  padding: min(5.5vw, clamp(1.1rem, 0.8rem + 1.4vw, 1.75rem));
   background-color: var(--ifm-background-surface-color);
   border: 1px solid var(--ifm-color-emphasis-200);
   border-radius: 16px;
@@ -128,7 +128,7 @@
   display: grid;
   place-items: center;
   min-height: 9rem;
-  padding: 0.9rem;
+  padding: min(4.5vw, 0.9rem);
   background-color: var(--ifm-background-color);
   border-top: 1px solid var(--ifm-color-emphasis-200);
   border-radius: 0 0 12px 12px;

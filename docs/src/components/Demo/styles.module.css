@@ -14,12 +14,14 @@
   gap: 1.5rem;
   width: 100%;
   height: 100%;
+  padding: 0 1rem;
   outline-offset: -4px; /* the frame hides what is outside */
   border-radius: inherit;
 }
 
 .demo svg {
   width: 20rem;
+  max-width: 100%;
 }
 
 /* The demos are white, like most experiments. */
