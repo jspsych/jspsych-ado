@@ -1,6 +1,6 @@
 import React, { type CSSProperties, type ReactNode } from "react";
 import clsx from "clsx";
-import useBaseUrl from "@docusaurus/useBaseUrl";
+import Link from "@docusaurus/Link";
 import styles from "./styles.module.css";
 
 /** Where a part of a drawing goes when somebody points at the card. */
@@ -8,6 +8,18 @@ const to = (transform: string, color: string) => ({
   className: clsx(color, styles.moves),
   style: { "--to": transform } as CSSProperties,
 });
+
+/** Dots that each go their own way. */
+const dots = (color: string, places: number[][]) =>
+  places.map(([x, y, r = 3.5], i) => (
+    <circle
+      key={i}
+      cx={x}
+      cy={y}
+      r={r}
+      {...to(`translate(${14 * Math.cos(i * 2)}px, ${14 * Math.sin(i * 2)}px)`, color)}
+    />
+  ));
 
 type Demo = { name: string; title: string; text: string; keyboard?: boolean; drawing: ReactNode };
 
@@ -18,8 +30,8 @@ export const DEMOS: Demo[] = [
     text: "Six choices between money now and more money later, in one short file. Start here.",
     drawing: (
       <>
-        <rect className={styles.outline} x="18" y="36" width="76" height="38" rx="8" />
-        <rect className={styles.outline} x="106" y="36" width="76" height="38" rx="8" />
+        <rect className={styles.thin} x="18" y="36" width="76" height="38" rx="8" />
+        <rect className={styles.thin} x="106" y="36" width="76" height="38" rx="8" />
         <rect
           x="18"
           y="36"
@@ -102,7 +114,7 @@ export const DEMOS: Demo[] = [
     keyboard: true,
     drawing: (
       <>
-        {[
+        {dots(styles.green, [
           [44, 34, 7],
           [70, 66, 9],
           [104, 28, 6],
@@ -110,33 +122,14 @@ export const DEMOS: Demo[] = [
           [152, 44, 9],
           [92, 88, 5],
           [166, 74, 6],
-        ].map(([x, y, r], i) => (
-          <circle
-            key={i}
-            cx={x}
-            cy={y}
-            r={r}
-            {...to(`translate(${14 * Math.cos(i * 2)}px, ${14 * Math.sin(i * 2)}px)`, styles.green)}
-          />
-        ))}
-        {[
-          [58, 88, 6],
+        ])}
+        {dots(styles.orange, [
           [88, 48, 8],
           [126, 50, 6],
           [150, 20, 7],
           [34, 62, 5],
-        ].map(([x, y, r], i) => (
-          <circle
-            key={i}
-            cx={x}
-            cy={y}
-            r={r}
-            {...to(
-              `translate(${14 * Math.sin(i * 3)}px, ${14 * Math.cos(i * 3)}px)`,
-              styles.orange,
-            )}
-          />
-        ))}
+          [58, 88, 6],
+        ])}
       </>
     ),
   },
@@ -158,22 +151,14 @@ export const DEMOS: Demo[] = [
         ].map(([x, y]) => (
           <circle key={x} cx={x} cy={y} r="3.5" {...to("translateX(18px)", styles.orange)} />
         ))}
-        {[
+        {dots(styles.green, [
           [72, 66],
           [80, 34],
           [98, 90],
           [108, 20],
           [128, 62],
           [90, 54],
-        ].map(([x, y], i) => (
-          <circle
-            key={x}
-            cx={x}
-            cy={y}
-            r="3.5"
-            {...to(`translate(${14 * Math.cos(i * 2)}px, ${14 * Math.sin(i * 2)}px)`, styles.green)}
-          />
-        ))}
+        ])}
       </>
     ),
   },
@@ -204,21 +189,15 @@ export default function Demos({
 }: {
   heading?: "h2" | "h3";
 }): React.ReactElement {
-  const base = useBaseUrl("/demos/");
   return (
     <ul className={styles.demos}>
       {DEMOS.map((demo) => (
         <li key={demo.name} className={styles.demo}>
           <Drawing demo={demo} />
           <Heading>
-            <a
-              className={styles.start}
-              href={`${base}${demo.name}/`}
-              target="_blank"
-              rel="noopener"
-            >
+            <Link className={styles.start} to={`pathname:///demos/${demo.name}/`}>
               {demo.title}
-            </a>
+            </Link>
           </Heading>
           <p>
             {demo.text}
