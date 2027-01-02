@@ -111,7 +111,7 @@ export default function LiveExperiment(): React.ReactElement {
         {phase === "start" && (
           <button
             type="button"
-            className={styles.start}
+            className="button button--primary"
             onClick={() => start().catch(() => setState({ ...START, phase: "failed" }))}
           >
             Start the experiment
@@ -125,7 +125,11 @@ export default function LiveExperiment(): React.ReactElement {
               To you, $80 in a month is worth about <b>${Math.round(value)}</b> today, probably
               between ${Math.floor(least)} and ${Math.ceil(most)}.
             </p>
-            <button type="button" onClick={start}>
+            <button
+              type="button"
+              className="button button--sm button--outline button--primary"
+              onClick={start}
+            >
               Start again
             </button>
             <Link to="/getting-started">Build this experiment</Link>

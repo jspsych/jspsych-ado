@@ -10,6 +10,27 @@ main :is(p, li, td, dd) a:is([class=""], :not([class])):hover {
   text-decoration-color: currentColor;
 }
 
+/* Docusaurus' buttons, with the size, corners and shadow of those on the jsPsych home page. */
+.button {
+  --ifm-button-border-radius: 9px;
+  --ifm-button-font-weight: 600;
+  --ifm-button-padding-vertical: 0.8rem;
+  font-family: inherit;
+  font-size: 1rem;
+  transition-property: color, background, border-color, transform;
+  white-space: normal; /* or large letters spill over the edge of a phone */
+}
+
+.button--primary:not(.button--outline) {
+  box-shadow: 0 10px 24px -12px var(--ifm-color-primary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button:hover {
+    transform: translateY(-2px);
+  }
+}
+
 /* A walkthrough: an ordered list with a rail, as on the other sites of the jsPsych family. */
 .steps {
   counter-reset: step;

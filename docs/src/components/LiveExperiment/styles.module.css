@@ -1,4 +1,4 @@
-/* The panel, buttons and motion follow the live experiment on the jsPsych home page. */
+/* The panel, answers and motion follow the live experiment on the jsPsych home page. */
 .panel {
   max-width: 38rem;
   margin: 0;
@@ -138,32 +138,6 @@
   width: 100%;
 }
 
-.start,
-.answer,
-.result button {
-  font: inherit;
-  font-weight: 600;
-  border-radius: 8px;
-  cursor: pointer;
-  transition:
-    transform 130ms ease,
-    background-color 130ms ease,
-    border-color 130ms ease;
-}
-
-.start {
-  padding: 0.75rem 1.5rem;
-  color: var(--ifm-background-color);
-  background-color: var(--ifm-color-primary);
-  border: 1px solid var(--ifm-color-primary);
-  box-shadow: 0 8px 20px -10px var(--ifm-color-primary);
-}
-
-.start:hover {
-  background-color: var(--ifm-color-primary-dark);
-  transform: translateY(-1px);
-}
-
 /* jsPsych's own style sheet is not loaded here, so its buttons are laid out from scratch. */
 .stage :global(#jspsych-html-button-response-btngroup) {
   display: grid;
@@ -179,8 +153,14 @@
   color: var(--ifm-color-content);
   background-color: var(--ifm-background-surface-color);
   border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 8px;
+  font: inherit;
   font-size: 0.95rem;
   font-weight: 500;
+  cursor: pointer;
+  transition:
+    transform 130ms ease,
+    border-color 130ms ease;
 }
 
 .answer b {
@@ -227,17 +207,6 @@
   font-weight: 600;
 }
 
-.result button {
-  padding: 0.45rem 1rem;
-  color: var(--ifm-color-primary);
-  background: none;
-  border: 1px solid var(--ifm-color-emphasis-300);
-}
-
-.result button:hover {
-  border-color: var(--ifm-color-primary);
-}
-
 .result a {
   font-weight: 600;
 }
@@ -270,7 +239,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .start:hover,
   .answer:hover {
     transform: none;
   }

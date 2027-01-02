@@ -75,10 +75,10 @@ export default function Home(): React.ReactElement {
                 question. There is no server to set up and nothing to install.
               </p>
               <div className={styles.actions}>
-                <Link className={styles.primary} to="/getting-started">
+                <Link className="button button--primary" to="/getting-started">
                   Get started
                 </Link>
-                <Link className={styles.secondary} to="/demos">
+                <Link className="button button--outline button--primary" to="/demos">
                   Try the demos
                 </Link>
               </div>
@@ -136,7 +136,7 @@ export default function Home(): React.ReactElement {
                 The trial can use any jsPsych plugin. It shows <code>ado.design</code> and hands the
                 response to <code>ado.update()</code>.
               </p>
-              <Link className={styles.primary} to="/getting-started">
+              <Link className="button button--primary" to="/getting-started">
                 Build it step by step
               </Link>
               <div className={styles.stan}>
@@ -227,7 +227,7 @@ export default function Home(): React.ReactElement {
           <div className={styles.column}>
             <h2>Run your first adaptive experiment</h2>
             <p>Copy one HTML file, open it in your browser, and answer the first question.</p>
-            <Link className={styles.onBand} to="/getting-started">
+            <Link className="button button--secondary" to="/getting-started">
               Get started
             </Link>
           </div>

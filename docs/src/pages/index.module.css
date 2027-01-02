@@ -1,4 +1,4 @@
-/* The first page: the type scale, buttons and colors of the jsPsych home page. */
+/* The first page: the type scale and colors of the jsPsych home page. */
 .hero {
   position: relative;
   overflow: hidden;
@@ -78,6 +78,11 @@
   margin-top: 1.85rem;
 }
 
+/* The dots would be behind the text. */
+.actions a + a:not(:hover, :active) {
+  background-color: var(--ifm-background-color);
+}
+
 .copy .key {
   max-width: 46ch;
   font-size: 0.88rem;
@@ -93,43 +98,6 @@
   font: inherit;
   text-decoration: underline 1px color-mix(in srgb, currentcolor 40%, transparent);
   text-underline-offset: 0.2em;
-}
-
-.primary,
-.secondary,
-.onBand {
-  display: inline-block;
-  padding: 0.8rem 1.6rem;
-  border: 1px solid var(--ifm-color-primary);
-  border-radius: 9px;
-  font-weight: 600;
-  transition:
-    transform 130ms ease,
-    background-color 130ms ease,
-    border-color 130ms ease;
-}
-
-.primary {
-  color: var(--ifm-background-color);
-  background-color: var(--ifm-color-primary);
-  box-shadow: 0 10px 24px -12px var(--ifm-color-primary);
-}
-
-.primary:hover,
-.onBand:hover {
-  background-color: var(--ifm-color-primary-dark);
-  text-decoration: none;
-  transform: translateY(-2px);
-}
-
-.secondary {
-  background-color: var(--ifm-background-color);
-  border-color: var(--ifm-color-emphasis-300);
-}
-
-.secondary:hover {
-  border-color: var(--ifm-color-primary);
-  text-decoration: none;
 }
 
 .section,
@@ -165,7 +133,7 @@
   text-wrap: pretty;
 }
 
-.sideBySide p + .primary {
+.sideBySide p + a {
   margin-top: 1.75rem;
 }
 
@@ -262,23 +230,8 @@
   mask-image: linear-gradient(100deg, transparent 25%, #000 65%);
 }
 
-.onBand {
-  color: #00683e;
-  background-color: #fff;
-  border-color: #fff;
-}
-
-.onBand:hover {
-  background-color: #e6f4ec;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .key button {
     display: none;
-  }
-
-  .primary:hover,
-  .onBand:hover {
-    transform: none;
   }
 }
