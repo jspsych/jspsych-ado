@@ -440,9 +440,9 @@ function sampleNuts(M, model, req, warmup, samples, initPtr, width, live,
   });
 }
 
-// jspsych-ado: the log_lik of the program for other data (one of req.predict.data), evaluated at every draw, as
-// CmdStan's generate_quantities method does. Returns the draws one after another, and what Stan says about the first
-// draw for which the program fails.
+// jspsych-ado: one output of the program (req.predict.output, a vector) on other data (one of req.predict.data),
+// evaluated at every draw, as CmdStan's generate_quantities method does. Returns the draws one after another, and what
+// Stan says about the first draw for which the program fails.
 function predict(M, req, dataJson, drawsPtr, n, samples, errPtr, errLen) {
   return withWasmScope(M, ({ alloc, cstr }) => {
     const mo = structLayout(M, "stanli_model_opts");
@@ -455,17 +455,20 @@ function predict(M, req, dataJson, drawsPtr, n, samples, errPtr, errLen) {
       if (Number(M._stanli_n_unconstrained(model)) !== n)
         throw new Error("the number of parameters must not depend on the data");
       const width = Number(M._stanli_n_output_columns(model));
-      const names = Array.from({ length: width }, (_, i) => M.UTF8ToString(M._stanli_output_column_name(model, BigInt(i))));
-      const first = names.findIndex((name) => name.startsWith("log_lik."));
-      const count = names.filter((name) => name.startsWith("log_lik.")).length;
+      const wanted = [];
+      for (let i = 0; i < width; ++i)
+        if (M.UTF8ToString(M._stanli_output_column_name(model, BigInt(i))).startsWith(req.predict.output + "."))
+          wanted.push(i);
+      const count = wanted.length;
       const values = new Float64Array(samples * count).fill(NaN);
       const rowPtr = alloc(8 * width);
       const lp = req.predict.density ? new Float64Array(samples).fill(NaN) : null;
       const lpPtr = alloc(8);
       let reason = "";
+      M._stanli_wa_seed(model, req.seed >>> 0, chainIdOf(req));
       for (let s = 0; count && s < samples; ++s) {
         if (M._stanli_wa_row(model, drawsPtr + 8 * n * s, rowPtr) === 0)
-          values.set(M.HEAPF64.subarray(rowPtr / 8 + first, rowPtr / 8 + first + count), s * count);
+          values.set(M.HEAPF64.subarray(rowPtr / 8 + wanted[0], rowPtr / 8 + wanted[0] + count), s * count);
         else if (!reason && M._stanli_grad(model, drawsPtr + 8 * n * s, 1, lpPtr, 0, errPtr, errLen) !== 0)
           reason = M.UTF8ToString(errPtr);
         if (lp && M._stanli_grad(model, drawsPtr + 8 * n * s, 1, lpPtr, 0, 0, 0) === 0) lp[s] = M.HEAPF64[lpPtr / 8];

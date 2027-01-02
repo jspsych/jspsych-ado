@@ -25,4 +25,5 @@ needed. Do this at most two days before the first release, because an unused con
    version, because its examples load it from there. If that takes more than an hour, run the failed job again.
 5. `gh release create vX.Y.Z --verify-tag`, with the version's text from the changelog.
 
-Before 1.0, a new minor version may contain breaking changes; a new patch version does not.
+Before 1.0, a new minor version may contain breaking changes; a new patch version does not. It gives saved runs the same
+questions (a test compares them), and leaves `core/stanli/` as it is, because with esbuild or Rollup people copied it.

@@ -8,8 +8,8 @@ While the package is pre-1.0, minor versions may include breaking changes.
 
 ## [0.5.1] - 2027-01-02
 
-Experiments written for 0.5.0 work without changes, and a run that was saved with 0.5.0 gets the same questions. With
-esbuild or Rollup, copy the files of the engine next to your bundle again.
+Experiments written for 0.5.0 work without changes, and a run that was saved with 0.5.0 gets the same questions. The
+Stan engine is the same, so with esbuild or Rollup there is nothing to copy again.
 
 - Fixed: the message of `createADO()` without options did not say what is missing.
 
@@ -22,7 +22,7 @@ In the demos:
   [`posterior_charts.js` of 0.5.0](https://github.com/jspsych/jspsych-ado/blob/v0.5.0/demos/delay_discounting/posterior_charts.js)
   still draws them.
 - Fixed in `delay_discounting` and `line_length_discrimination`: on a touch screen, the next question arrived with an
-  option that looked chosen.
+  option that looked chosen. The options look like jsPsych's own buttons now.
 - Fixed in `halberda_dot_comparison`: with about 95 dots or more in one picture, the page froze.
 - Fixed in `size_discrimination` and `magnitude_estimation`: VS Code's Live Server showed the code of the page instead of
   the experiment.
