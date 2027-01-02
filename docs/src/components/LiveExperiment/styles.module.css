@@ -1,7 +1,5 @@
 /* The panel, buttons and motion follow the live experiment on the jsPsych home page. */
 .panel {
-  --waited: var(--ifm-color-primary);
-  --took: var(--jspsych-orange-dark);
   --stage: #fcfefd;
   max-width: 38rem;
   margin: 0;
@@ -15,8 +13,6 @@
 }
 
 [data-theme="dark"] .panel {
-  --waited: var(--ifm-color-primary-darkest);
-  --took: var(--jspsych-orange-bright);
   --stage: #0c120f;
 }
 
@@ -73,14 +69,14 @@
 
 .waited,
 .took {
-  fill: var(--waited);
+  fill: var(--yes);
   stroke: var(--stage);
   stroke-width: 2;
   paint-order: stroke;
 }
 
 .took {
-  fill: var(--took);
+  fill: var(--no);
 }
 
 /* The question on the screen. */
@@ -117,14 +113,14 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background-color: var(--waited);
+  background-color: var(--yes);
 }
 
 .legend .keyTook::before {
   width: 9px;
   height: 9px;
   border-radius: 0;
-  background-color: var(--took);
+  background-color: var(--no);
   transform: rotate(45deg);
 }
 

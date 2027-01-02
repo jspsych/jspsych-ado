@@ -1,30 +1,3 @@
-.figure {
-  --correct: var(--ifm-color-primary);
-  --wrong: var(--jspsych-orange-dark);
-  break-inside: avoid;
-  margin: 1.5rem 0 2.5rem;
-  overflow: hidden;
-  border: 1px solid var(--ifm-color-emphasis-200);
-  border-radius: 16px;
-}
-
-[data-theme="dark"] .figure {
-  --correct: var(--ifm-color-primary-darkest);
-  --wrong: var(--jspsych-orange-bright);
-}
-
-.figure figcaption {
-  padding: 1rem 1.25rem 0;
-  font-size: 0.95rem;
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-
-.figure b {
-  color: var(--ifm-heading-color);
-  font-weight: 600;
-}
-
 .figure svg {
   display: block;
   overflow: visible; /* in a narrow window, "nondecision" begins in the margin */
@@ -39,26 +12,26 @@
 }
 
 .figure path.correct {
-  fill: var(--correct);
+  fill: var(--yes);
   fill-opacity: 0.22;
 }
 
 .figure path.wrong {
-  fill: var(--wrong);
+  fill: var(--no);
   fill-opacity: 0.3;
 }
 
 .figure polyline {
   forced-color-adjust: none;
   fill: none;
-  stroke: var(--correct);
+  stroke: var(--yes);
   stroke-width: 1.3;
   stroke-linejoin: round;
   stroke-opacity: 0.8;
 }
 
 .figure polyline.wrong {
-  stroke: var(--wrong);
+  stroke: var(--no);
 }
 
 .boundary {
@@ -85,13 +58,6 @@
   background-color: var(--ifm-background-surface-color);
   border-top: 1px solid var(--ifm-color-emphasis-200);
   font-size: 0.9rem;
-}
-
-.controls input {
-  display: block;
-  width: 100%;
-  margin: 0.2rem 0 0;
-  accent-color: var(--ifm-color-primary);
 }
 
 .controls p {
