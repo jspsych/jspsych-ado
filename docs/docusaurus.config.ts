@@ -60,6 +60,7 @@ export default defineJspsychConfig({
   },
   navbar: {
     title: "jspsych-ado",
+    logo: { src: "img/mark.svg", style: { width: "2.1rem", padding: "0.2rem 0" } },
     items: [
       { to: "/getting-started", label: "Getting started", position: "left" },
       { to: "/demos", label: "Demos", position: "left" },
