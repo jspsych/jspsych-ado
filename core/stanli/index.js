@@ -635,8 +635,8 @@ export function createRuntime(opts) {
       sampler,
       maxError: runOpts.maxError == null ? 0 : runOpts.maxError,
       pathfinderInit,
-      // jspsych-ado: { data: [...], output, density }, see predict() in worker.js
-      ...(runOpts.predict && { mir, predict: { ...runOpts.predict, data: runOpts.predict.data.map(serializeData) } }),
+      // jspsych-ado: { data: [...], density }, see predict() in worker.js
+      ...(runOpts.predict && { mir, predict: runOpts.predict }),
       starts: runOpts.starts,
     }, { ...runOpts, key: modelKey }).then((done) => {
       const { names, samples: nSamples, generatedStart, pathfinder,
