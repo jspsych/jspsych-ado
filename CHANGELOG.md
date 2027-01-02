@@ -15,6 +15,12 @@ In the next version on npm:
 
 Only in the demos. They are not in the npm package, and the website already has the new versions:
 
+- Every demo is a single file now. Copy one,
+  [change the address of the package](https://jspsych.github.io/jspsych-ado/demos#copy-one), and open it with a
+  double-click.
+- `delay_discounting` ends with the estimate in words. Its charts are gone;
+  [`posterior_charts.js` of 0.5.0](https://github.com/jspsych/jspsych-ado/blob/v0.5.0/demos/delay_discounting/posterior_charts.js)
+  still draws them.
 - Fixed in `delay_discounting` and `line_length_discrimination`: on a touch screen, the next question arrived with an
   option that looked chosen.
 - Fixed in `halberda_dot_comparison`: with about 95 dots or more in one picture, the page froze.
