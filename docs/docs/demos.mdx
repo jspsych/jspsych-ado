@@ -13,19 +13,18 @@ data.
 
 ## Copy one
 
-Pick the demo that is closest to your study, open **Code**, and copy the files in its folder. The demos load the package
-from their own repository, so change that line of `index.html` to the published version:
+Pick the demo that is closest to your study, open **Code**, and copy its `index.html`. The demos load the package from
+their own repository, so change that line to the published version:
 
 ```diff
 - import { createADO, models } from "../../src/index.js";
 + import { createADO, models } from "https://unpkg.com/jspsych-ado@%VERSION%/src/index.js";
 ```
 
-In `delay_discounting`, also write `https://unpkg.com/jspsych-ado@%VERSION%/demos/` instead of `../` in the two lines for
-`?dots=1` and `?simulate=1`.
+In `delay_discounting`, also write `https://unpkg.com/jspsych-ado@%VERSION%/demos/` instead of `../` in the other two lines
+with `import`.
 
-If the folder contains only `index.html`, you can now open it with a double-click. The others need a web server, because
-a page that you open as a file cannot read the files next to it.
+You can now open the file with a double-click.
 
 ## Run them on your computer
 
