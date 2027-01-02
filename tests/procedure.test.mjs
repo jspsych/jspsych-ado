@@ -5,20 +5,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createADO, models } from "../src/index.js";
 import { summarize } from "../src/information.js";
-import "./node_worker.mjs";
+import { jsPsych } from "./node_worker.mjs";
 
 const warnings = [];
 console.warn = (text) => warnings.push(text);
-
-/** jsPsych with these data. A row that is added later belongs to the trial that is running. */
-const jsPsych = (rows = []) => ({
-  adaptive: {},
-  version: () => "8.5.0",
-  getInitSettings: () => ({}),
-  getStartTime: () => rows.length > 0, // also after the experiment
-  abortExperiment: () => assert.ok(rows.length > 0, "no experiment to end"),
-  data: { getLastTrialData: () => ({ values: () => rows.slice(-1) }) },
-});
 
 const each = (logit) => `for (n in 1:N) log_lik[n] = bernoulli_logit_lpmf(y[n] | ${logit});`;
 const PRIORS = "a ~ std_normal(); b ~ std_normal();";

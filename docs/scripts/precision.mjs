@@ -2,11 +2,10 @@
 // each, once adaptive and once random. Run `node scripts/precision.mjs` (about 15 minutes) to write them again.
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { createADO, models } from "../../src/index.js";
-import "../../tests/node_worker.mjs";
+import { jsPsych } from "../../tests/node_worker.mjs";
 
-const model = readFileSync(fileURLToPath(models.hyperbolic), "utf8");
+const model = readFileSync(new URL(models.hyperbolic), "utf8");
 const PARTICIPANTS = 1000;
 const PROCESSES = 4;
 const BATCH = 20; // participants for one process, because Node's memory grows with every fit
@@ -32,14 +31,7 @@ async function session(participant, strategy) {
   const { uniform, normal } = generator(participant + 1);
   const log_k = -4.2 + 1.3 * normal();
   const tau = Math.exp(Math.log(0.2) + 0.7 * normal());
-  const jsPsych = {
-    adaptive: {},
-    version: () => "8.5.0",
-    getInitSettings: () => ({}),
-    getStartTime: () => false,
-    data: { getLastTrialData: () => ({ values: () => [] }) },
-  };
-  const ado = createADO(jsPsych, {
+  const ado = createADO(jsPsych(), {
     model,
     designs: {
       t_ss: 0,
@@ -71,7 +63,7 @@ if (first) {
   let next = 0;
   const work = async () => {
     while (next < PARTICIPANTS) {
-      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), `${next}`], {
+      const child = spawn(process.execPath, [import.meta.filename, `${next}`], {
         stdio: ["ignore", "pipe", "inherit"],
       });
       next += BATCH;

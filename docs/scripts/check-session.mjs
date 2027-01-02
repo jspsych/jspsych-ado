@@ -3,9 +3,8 @@
 // model: `node --experimental-strip-types scripts/check-session.mjs`.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { createADO, models } from "../../src/index.js";
-import "../../tests/node_worker.mjs";
+import { jsPsych } from "../../tests/node_worker.mjs";
 import {
   PRIOR,
   learn,
@@ -13,15 +12,8 @@ import {
   rate,
 } from "../src/components/PossibleParticipants/session.ts";
 
-const jsPsych = {
-  adaptive: {},
-  version: () => "8.5.0",
-  getInitSettings: () => ({}),
-  getStartTime: () => false,
-  data: { getLastTrialData: () => ({ values: () => [] }) },
-};
-const ado = createADO(jsPsych, {
-  model: readFileSync(fileURLToPath(models.hyperbolic), "utf8"),
+const ado = createADO(jsPsych(), {
+  model: readFileSync(new URL(models.hyperbolic), "utf8"),
   designs: {
     t_ss: 0,
     t_ll: [2, 7, 14, 30, 60, 90, 180, 365],
