@@ -106,18 +106,13 @@ export default defineJspsychConfig({
     trailingSlash: true,
     stylesheets: [`${baseUrl}katex/katex.min.css`],
     // What the repository already says is not written again: in the pages, %VERSION% is the version of the package,
-    // %QUICK_START% the example of the README, which the tests run, %CHANGES% what is new in 0.4, %FILE path% a file, and
-    // %MODEL path% the Stan program in a demo.
+    // %QUICK_START% the example of the README, which the tests run, %FILE path% a file, and %MODEL path% the Stan program
+    // in a demo.
     markdown: {
       preprocessor: ({ fileContent }) =>
         fileContent
           .replaceAll("%VERSION%", version)
           .replace("%QUICK_START%", () => read("README.md").match(/```html\n[^]*?```/)![0])
-          .replace("%CHANGES%", () =>
-            read("CHANGELOG.md")
-              .match(/\n## \[0\.4\.0\].*\n([^]*?)\n## \[/)![1]
-              .replaceAll("### ", "## "),
-          )
           .replace(/%MODEL (.+?)%/g, (_, path) =>
             read(path)
               .match(/const model = `\n([^`]+)`/)![1]

@@ -1,7 +1,7 @@
 name: Website
 
 # Builds docs/ for every pull request, and publishes it from main (Settings > Pages > Source: GitHub Actions). There is
-# no path filter, because the site also shows the README's quick start, the changelog, the models and the demos.
+# no path filter, because the site also shows the README's quick start, the models and the demos.
 on:
   push:
     branches: [main]

@@ -21,10 +21,10 @@ Thank you for your help! Bug reports, examples, tests, models and better texts a
 - `core/stanli/`: a copy of [stanli](https://github.com/seantalts/stanli), the Stan compiler and sampler.
 - `demos/`: complete experiments. They are also tests: each one is run in a browser by `npm test`.
 - `docs/`: [the website](https://jspsych.github.io/jspsych-ado/), made with Docusaurus. `cd docs && npm install && npm start`
-  shows it on your computer, and a push to `main` publishes it. It takes the quick start, the changelog, the models and
-  the demos from the files of this repository. After a change of `hyperbolic.stan` or of the expected information, run
-  both scripts in `docs/scripts/`: `precision.mjs` writes the chart on the first page, and `check-session.mjs` compares
-  the figures of "How it works" with the library.
+  shows it on your computer, and a push to `main` publishes it. It takes the quick start, the models and the demos from
+  the files of this repository. After a change of `hyperbolic.stan` or of the expected information, run both scripts in
+  `docs/scripts/`: `precision.mjs` writes the chart on the first page, and `check-session.mjs` compares the figures of
+  "How it works" with the library.
 
 There is no build step. The files in `src/` are the files that are published, so that a page can load them directly.
 
