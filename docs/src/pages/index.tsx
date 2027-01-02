@@ -85,7 +85,7 @@ export default function Home(): React.ReactElement {
               <p className={styles.key}>
                 The dots are questions for a simulated participant. The larger a dot, the more its
                 answer would teach you. The one being asked turns <span>orange</span>.{" "}
-                <button type="button" onClick={() => setPaused(!paused)}>
+                <button type="button" className="clean-btn" onClick={() => setPaused(!paused)}>
                   {paused ? "Resume the motion" : "Pause the motion"}
                 </button>
               </p>

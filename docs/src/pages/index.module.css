@@ -89,14 +89,10 @@
 }
 
 .key button {
-  padding: 0;
-  border: 0;
-  background: none;
   color: var(--ifm-link-color);
   font: inherit;
   text-decoration: underline 1px color-mix(in srgb, currentcolor 40%, transparent);
   text-underline-offset: 0.2em;
-  cursor: pointer;
 }
 
 .primary,
