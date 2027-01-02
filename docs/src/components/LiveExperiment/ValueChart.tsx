@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React from "react";
 import type { Trial } from "../../../../src/index.js";
 import styles from "./styles.module.css";
 
@@ -27,26 +27,6 @@ const DAYS = Array.from({ length: 49 }, (_, i) => 2 * (365 / 2) ** (i / 48));
 const line = (log_k: number) =>
   DAYS.map((days) => `${x(days).toFixed(2)} ${y(worth(log_k, days)).toFixed(2)}`);
 
-/** Glides from the last belief to the new one. */
-function useGlide(belief: Belief): Belief {
-  const [shown, setShown] = useState(belief);
-  const last = useRef(shown);
-  useEffect(() => {
-    const from = last.current;
-    const started = performance.now();
-    const time = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 700;
-    let frame = requestAnimationFrame(function step(now) {
-      const part = Math.min(1, Math.max(0, now - started) / time);
-      const eased = 1 - (1 - part) ** 3;
-      last.current = belief.map((log_k, i) => from[i] + (log_k - from[i]) * eased);
-      setShown(last.current);
-      if (part < 1) frame = requestAnimationFrame(step);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, belief);
-  return shown;
-}
-
 /** The estimated value today of $80, by delay, with the questions so far. */
 export default function ValueChart({
   belief,
@@ -57,7 +37,7 @@ export default function ValueChart({
   answers: Trial<Design>[];
   next?: Design;
 }): React.ReactElement {
-  const [low, mean, high] = useGlide(belief);
+  const [low, mean, high] = belief;
   const band = [...line(low), ...line(high).reverse()];
   const [most, value, least] = belief.map((log_k) => worth(log_k, 30));
   const label = `The estimated value today of $80, by delay. In a month, it is worth about $${Math.round(value)} today, with an 80% range from $${Math.floor(least)} to $${Math.ceil(most)}.`;
