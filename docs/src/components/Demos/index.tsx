@@ -64,11 +64,24 @@ export const DEMOS: Demo[] = [
   {
     name: "delay_discounting",
     title: "Money now or later",
-    text: "Styled answer cards, keyboard shortcuts, and charts of the estimates at the end.",
+    text: "Styled answer cards, keyboard shortcuts, and your discount rate at the end.",
     drawing: (
       <>
-        <path className={styles.wash} d="M20 18C60 34 90 44 180 48V60C110 62 70 74 20 96Z" />
-        <path className={styles.line} d="M20 70C40 30 60 74 84 56S130 50 180 54" pathLength="1" />
+        <rect className={styles.thin} x="18" y="28" width="76" height="54" rx="8" />
+        <rect
+          x="106"
+          y="28"
+          width="76"
+          height="54"
+          rx="8"
+          {...to("translateY(-6px)", styles.chosen)}
+        />
+        <text x="56" y="61">
+          S
+        </text>
+        <text x="144" y="61" {...to("translateY(-6px)", "")}>
+          L
+        </text>
       </>
     ),
   },

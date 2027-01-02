@@ -107,11 +107,6 @@
   stroke-dasharray: 25 75;
 }
 
-.wash {
-  fill: var(--ifm-color-primary);
-  fill-opacity: 0.15;
-}
-
 .line {
   fill: none;
   stroke: var(--ifm-color-primary);

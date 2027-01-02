@@ -529,10 +529,3 @@ for (const trial of saved.history) {
 
 To continue somebody's run in a second session, put these lines in place of your `createADO()`. For more trials, such as
 80 in total, write `saved.config.stop = { trials: 80 };` above them.
-
-## Draw the estimates
-
-The demo [Money now or later](/demos) ends with charts of how the estimates developed. To draw them in an experiment of
-your own, copy `posterior_charts.js` from
-[its folder](https://github.com/jspsych/jspsych-ado/tree/main/demos/delay_discounting). The page then has to come from a
-web server. For charts of your own, [`ado.draws()`](/reference/create-ado#draws) has the values behind the estimates.

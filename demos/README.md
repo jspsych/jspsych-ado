@@ -8,7 +8,7 @@ In your own page, import from the address in the [quick start](../README.md#quic
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | [`delay_discounting_tutorial`](delay_discounting_tutorial/) | The smallest complete experiment. Start here.                                                                      |
 | [`risky_choice`](risky_choice/)                             | How to write your own model, step by step: a Stan program in the page, for choices under risk and ambiguity.       |
-| [`delay_discounting`](delay_discounting/)                   | Styled answer cards, keyboard shortcuts, and charts of the estimates at the end.                                   |
+| [`delay_discounting`](delay_discounting/)                   | Styled answer cards, keyboard shortcuts, and the estimate at the end.                                              |
 | [`byo_model_exponential`](byo_model_exponential/)           | Delay discounting with a model of its own, also written in the page.                                               |
 | [`size_discrimination`](size_discrimination/)               | A fixation cross before each adaptive response, a model of its own, and the estimate at the end. Needs a keyboard. |
 | [`line_length_discrimination`](line_length_discrimination/) | A choice between three options.                                                                                    |
@@ -18,5 +18,4 @@ In your own page, import from the address in the [quick start](../README.md#quic
 
 Two files work in any experiment, and `delay_discounting` shows them: with `?dots=1` at the end of its address,
 [`posterior_dots.js`](posterior_dots.js) shows what the model learns from each answer, and with `?simulate=1`,
-[`simulated_study.js`](simulated_study.js) shows how 40 simulated participants do in the study. The charts at the end of
-`delay_discounting` are `delay_discounting/posterior_charts.js`; copy it to end with a summary.
+[`simulated_study.js`](simulated_study.js) shows how 40 simulated participants do in the study.
