@@ -418,8 +418,11 @@ test("another browser repeats a run, although its exp() and log() differ in the 
 test("the browser asks whether an author has changed their model file", async (t) => {
   const { mock } = t.mock.method(globalThis, "fetch", async () => new Response(program()));
   for (const model of ["my_model.stan", models.hyperbolic]) await start({ model });
-  const asked = mock.calls.map(({ arguments: [, options] }) => options.cache);
-  assert.deepEqual(asked, ["no-cache", "default"]);
+  const asked = mock.calls.map(({ arguments: [address, { cache }] }) => [address, cache]);
+  assert.deepEqual(asked, [
+    ["my_model.stan", "no-cache"], // as it is, so relative to the page
+    [models.hyperbolic, "default"],
+  ]);
 });
 
 test("a simulated participant learns from the trials so far", async () => {
