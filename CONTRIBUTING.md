@@ -1,36 +1,14 @@
 # Contributing to jspsych-ado
 
-First off, thank you for taking the time to contribute. Contributions from users and developers help make browser-based adaptive experiments easier to build, test, and reuse.
+Thank you for your help! Bug reports, examples, tests, models and better texts are all welcome.
 
-All types of contributions are welcome: from reporting bugs and improving documentation to adding examples, tests, tasks, models, or improvements to the adaptive engine.
-
-## How Can I Contribute?
-
-### Reporting Bugs
-
-Before creating a bug report, please check the [Issues](https://github.com/jspsych/jspsych-ado/issues) tab to see if the problem has already been reported.
-
-When filing an issue, please include:
-
-- The package version or commit you are using.
-- A minimal example or set of steps that reproduces the problem.
-- Any error message, console output, or failed test output, if applicable.
-
-### Suggesting Enhancements
-
-If you have an idea for a new feature, such as a new model, option, or demo:
-
-1. Open an issue to discuss it first.
-2. Provide a clear description of the use case and how it would benefit the package.
-
-### Pull Requests (PRs)
-
-1. **Fork** the repository and create your branch from `main`.
-2. **Install dependencies**: Run `npm install`. On Windows, clone the repository in WSL and work there.
-3. **Implement changes**: Ensure your code follows the existing style.
-4. **Add tests**: If you add or change behavior, add or update the relevant tests.
-5. **Run the checks**: `npm run check` runs everything that a pull request and a release must pass. It takes a minute or two, and loads jsPsych from a CDN.
-6. **Submit**: Open a PR with a concise title and a description of your changes.
+- **A bug:** look through the [issues](https://github.com/jspsych/jspsych-ado/issues) first. In a new one, name the
+  version or commit, the steps or a short example that show the problem, and the message in the console, if there is one.
+- **An idea**, such as a new model, option or demo: open an issue before you write it, and say who needs it for what.
+- **A pull request:** fork the repository, make a branch from `main`, and run `npm install`. On Windows, clone it in WSL and
+  work there. Add or change the tests for what you change. `npm run format` formats your files. `npm run check` runs
+  everything that a release must pass. It takes a minute or two, and loads jsPsych from a CDN. If you change a demo or
+  `docs/`, the website must build, too: `cd docs && npm install && npm run build`.
 
 ## Project structure
 
