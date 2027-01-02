@@ -398,6 +398,18 @@ test("saved.config and the same responses repeat a run", async () => {
   assert.equal(seeds.size, 2, "participants get the same designs");
 });
 
+// If this fails, a saved run needs the version that saved it, and the changelog must say so.
+test("a run that was saved with 0.5.0 gets the same questions", async () => {
+  // A draw with a y_rep below -4 does not count, so Stan's own random numbers matter, too.
+  const after = "array[N] real<lower=-4> y_rep; for (n in 1:N) y_rep[n] = normal_rng(0, 1);";
+  const designs = { x: { min: -4, max: 4, step: 0.5 } };
+  const { history } = await finished({ model: program({ after }), designs, seed: 3 });
+  assert.deepEqual(
+    history.map(({ design }) => design.x),
+    [3.5, -3, 3, -1.5, 2, 0.5, 1.5, 0, -1.5, -2, -1.5, -4],
+  );
+});
+
 test("another browser repeats a run, although its exp() and log() differ in the last digit", async (t) => {
   const model = program({ block: each("exp(b) * x[n]") }); // x and -x teach the same
   const run = async () =>
