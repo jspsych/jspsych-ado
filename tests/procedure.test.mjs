@@ -232,9 +232,10 @@ test("what counts as a response", async () => {
     [range, null, Math.log(null), null],
   ]) {
     const rows = [];
-    const ado = await start(options, rows);
+    const ado = await start({ ...options, stop: { trials: 1 } }, rows);
     rows.push({ rt });
     await ado.update(given);
+    assert.ok(ado.done); // the trial counts, also if nobody responded
     if (counts instanceof RegExp) assert.match(rows[0].ado_error, counts);
     else {
       const { response, error } = ado.history[0];
@@ -437,11 +438,13 @@ test("a simulated participant learns from the trials so far", async () => {
 test("a simulated number has the model's noise, although the `steps` are wider", async () => {
   const model = program(number("normal_lpdf(y[n] | a + b * x[n], 0.05)"));
   const ado = await start({ model, responses: RANGE });
-  const answer = ado.simulate({ a: 0, b: 0 });
+  const answer = ado.simulate({ a: 0, b: 0 }, (y) => ({ rt: Math.round(1000 * y) }));
+  const seconds = () => answer().data.rt / 1000;
   await ado.ready(true);
-  const { sd } = summarize([Float64Array.from({ length: 4000 }, () => answer().data.response)]);
+  const { sd } = summarize([Float64Array.from({ length: 4000 }, seconds)]);
   assert.ok(Math.abs(sd - 0.05) < 0.003, `${sd}`);
   assert.match(warnings.pop(), /`steps` that are not much larger than the noise/);
+  await ado.update(seconds()); // not exactly what was drawn, because it is rounded
 });
 
 test("mistakes in the use of simulate()", async () => {

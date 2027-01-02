@@ -2,11 +2,6 @@
 import { createADO, models } from "../../src/index.js";
 
 const designs = { t_ss: 0, t_ll: [5, 30, 90], r_ss: [20, 40, 60], r_ll: 80 };
-const numbers = {
-  model: models.magnitude_estimation,
-  designs: { s: [1, 10, 100, 1000] },
-  responses: { min: -5, max: 14 },
-};
 const make = (jsPsych, options) =>
   createADO(jsPsych, {
     model: models.hyperbolic,
@@ -39,14 +34,6 @@ function same(actual, expected) {
 }
 function says(text, message) {
   if (!message.test(text)) throw new Error(`expected ${message}, got: ${text}`);
-}
-function measured(ado, truth) {
-  const estimate = ado.estimate();
-  for (const [name, value] of Object.entries(truth)) {
-    const { mean, sd } = estimate[name];
-    if (!(Math.abs(mean - value) < 3 * sd && sd < value / 2))
-      throw new Error(`${name} = ${mean} (SD ${sd}), not ${value}`);
-  }
 }
 
 /** Fixation, choice and feedback: what was on the screen is what is saved, and the whole run can be saved. */
@@ -128,23 +115,6 @@ export async function interleaved() {
   same(
     choices(jsPsych).map((row) => (row.ado_label ? question(row) : "stairs")),
     asked,
-  );
-}
-
-/** Nobody answers in time: the trial counts, teaches nothing, and the study goes on. */
-export async function missed_responses() {
-  const jsPsych = initJsPsych();
-  const ado = make(jsPsych, { ...numbers, stop: { trials: 3 } });
-  const trial = choice(ado, {
-    stimulus: "?",
-    choices: [],
-    trial_duration: 30,
-    on_finish: (data) => ado.update(data.rt / 1000),
-  });
-  await jsPsych.run([ado.preload(), until_done(ado, trial)]);
-  same(
-    ado.history.map(({ response, error }) => ({ response, error })),
-    [{ response: null }, { response: null }, { response: null }],
   );
 }
 
@@ -263,22 +233,12 @@ export async function simulated_choices() {
     on_finish: (data) => ado.update(1 - data.response),
   });
   await jsPsych.simulate([ado.preload(), until_done(ado, trial, other_way_round)], "data-only");
-  measured(ado, truth);
-}
-
-/** The same if the response is a number, here a response time. */
-export async function simulated_numbers() {
-  const jsPsych = initJsPsych();
-  jsPsych.randomization.setSeed("simulated");
-  const ado = make(jsPsych, { ...numbers, stop: { trials: 40 }, sampler: {} });
-  const truth = { loga: 1, b: 0.6, sigma: 0.3 };
-  const trial = choice(ado, {
-    stimulus: "?",
-    simulation_options: ado.simulate(truth, (y) => ({ rt: 1000 * y })),
-    on_finish: (data) => ado.update(data.rt / 1000),
-  });
-  await jsPsych.simulate([ado.preload(), until_done(ado, trial)], "data-only");
-  measured(ado, truth);
+  const estimate = ado.estimate();
+  for (const [name, value] of Object.entries(truth)) {
+    const { mean, sd } = estimate[name];
+    if (!(Math.abs(mean - value) < 3 * sd && sd < value / 2))
+      throw new Error(`${name} = ${mean} (SD ${sd}), not ${value}`);
+  }
 }
 
 /** demos/posterior_dots.js: the piles are the draws, and no more dots than necessary are marked as moved. */
