@@ -154,8 +154,7 @@
 }
 
 .tinted {
-  --section: var(--ifm-background-surface-color);
-  background-color: var(--section);
+  background-color: var(--ifm-background-surface-color);
   border-block: 1px solid var(--ifm-color-emphasis-200);
 }
 
