@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
+import type { Trial } from "../../../../src/index.js";
 import styles from "./styles.module.css";
 
 /** What the model knows about log k, the discount rate: the estimate between the two ends of its 80% range. */
 export type Belief = number[];
-export type Question = { days: number; now: number };
-export type Answer = Question & { waited: boolean };
+type Design = Record<string, number>;
 
 export const LATER = 80;
 export const TIMES: Record<number, string> = {
@@ -16,13 +16,6 @@ export const TIMES: Record<number, string> = {
   90: "3 months",
   180: "6 months",
   365: "a year",
-};
-const TICKS = {
-  2: "after 2 days",
-  14: "2 weeks",
-  30: "1 month",
-  90: "3 months",
-  365: "1 year",
 };
 
 /** What $80 after this many days are worth today. */
@@ -61,8 +54,8 @@ export default function ValueChart({
   next,
 }: {
   belief: Belief;
-  answers: Answer[];
-  next?: Question;
+  answers: Trial<Design>[];
+  next?: Design;
 }): React.ReactElement {
   const [low, mean, high] = useGlide(belief);
   const band = [...line(low), ...line(high).reverse()];
@@ -78,33 +71,34 @@ export default function ValueChart({
           </text>
         </g>
       ))}
-      {Object.entries(TICKS).map(([days, text]) => (
+      {[2, 14, 30, 90, 365].map((days) => (
         <text
           key={days}
-          className={days === "14" ? styles.minor : undefined}
-          x={x(+days)}
+          className={days === 14 ? styles.minor : undefined}
+          x={x(days)}
           y="213"
-          textAnchor={days === "2" ? "start" : days === "365" ? "end" : "middle"}
+          textAnchor={days === 2 ? "start" : days === 365 ? "end" : "middle"}
         >
-          {text}
+          {days === 2 && "after "}
+          {TIMES[days]}
         </text>
       ))}
       <path className={styles.band} d={`M${band.join("L")}Z`} />
       <path className={styles.curve} d={`M${line(mean).join("L")}`} />
-      {answers.map(({ days, now, waited }, i) => (
-        <g key={i} className={waited ? styles.waited : styles.took}>
-          <title>{`Question ${i + 1}: $${now} today or $80 in ${TIMES[days]}. You ${waited ? "waited" : "took the money today"}.`}</title>
-          {waited ? (
-            <circle cx={x(days)} cy={y(now)} r="5.5" />
+      {answers.map(({ trial, design: { t_ll, r_ss }, response }) => (
+        <g key={trial} className={response ? styles.waited : styles.took}>
+          <title>{`Question ${trial}: $${r_ss} today or $80 in ${TIMES[t_ll]}. You ${response ? "waited" : "took the money today"}.`}</title>
+          {response ? (
+            <circle cx={x(t_ll)} cy={y(r_ss)} r="5.5" />
           ) : (
-            <path d={`M${x(days)} ${y(now) - 7}l7 7l-7 7l-7-7Z`} />
+            <path d={`M${x(t_ll)} ${y(r_ss) - 7}l7 7l-7 7l-7-7Z`} />
           )}
         </g>
       ))}
       {next && (
         <g key={answers.length} className={styles.next}>
-          <circle cx={x(next.days)} cy={y(next.now)} r="8" />
-          <circle cx={x(next.days)} cy={y(next.now)} r="8" />
+          <circle cx={x(next.t_ll)} cy={y(next.r_ss)} r="8" />
+          <circle cx={x(next.t_ll)} cy={y(next.r_ss)} r="8" />
         </g>
       )}
     </svg>

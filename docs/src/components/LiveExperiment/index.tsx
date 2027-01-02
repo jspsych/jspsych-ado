@@ -4,7 +4,7 @@ import useBaseUrl from "@docusaurus/useBaseUrl";
 import type { JsPsych } from "jspsych";
 import type * as Package from "../../../../src/index.js";
 import ValueChart, { LATER, TIMES, worth } from "./ValueChart";
-import type { Answer, Belief, Question } from "./ValueChart";
+import type { Belief } from "./ValueChart";
 import styles from "./styles.module.css";
 
 const QUESTIONS = 10;
@@ -14,8 +14,8 @@ const START = { phase: "start", belief: [-6.56, -4, -1.44], answers: [] } as Sta
 type State = {
   phase: "start" | "loading" | "running" | "done" | "failed";
   belief: Belief;
-  answers: Answer[];
-  next?: Question;
+  answers: Package.Trial<Record<string, number>>[];
+  next?: Record<string, number>;
 };
 
 /** A real adaptive experiment in the page. jsPsych, the library and its compiler load only when it starts. */
@@ -53,14 +53,13 @@ export default function LiveExperiment(): React.ReactElement {
       designs: {
         t_ss: 0,
         t_ll: Object.keys(TIMES).map(Number),
-        r_ss: Array.from({ length: 38 }, (_, i) => 2 * (i + 2)), // 4 to 78
+        r_ss: { min: 4, max: 78, step: 2 },
         r_ll: LATER,
       },
       stop: { trials: QUESTIONS },
     });
     const show = () => {
       if (experiment.current !== jsPsych) return;
-      const last = ado.done ? null : ado.design;
       const draws = ado.draws()!.log_k.sort();
       const tenth = draws.length / 10;
       setState({
@@ -68,12 +67,8 @@ export default function LiveExperiment(): React.ReactElement {
         belief: ado.trial_count
           ? [draws.at(tenth)!, ado.estimate()!.log_k.mean, draws.at(-tenth)!]
           : START.belief,
-        answers: ado.history.map(({ design, response }) => ({
-          days: design.t_ll,
-          now: design.r_ss,
-          waited: response === 1,
-        })),
-        next: last ? { days: last.t_ll, now: last.r_ss } : undefined,
+        answers: ado.history,
+        next: ado.done ? undefined : ado.design,
       });
     };
     const choice = {
